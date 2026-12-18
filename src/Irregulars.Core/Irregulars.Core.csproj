@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Kestrel, for the optional companion feed (Feed\LiveFeedServer.cs). Ships with the .NET runtime. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Irregulars.Core.Tests" />
   </ItemGroup>
 

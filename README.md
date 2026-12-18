@@ -58,6 +58,16 @@ Why not post straight to SCORG? SCORG has no public API or webhook for beacons, 
 doesn't let webhooks or other bots run slash commands. If SCORG's developer adds a token-based
 beacon endpoint, `DiscordMaydaySender` is the one place to add it.
 
+## Companion feed
+
+**Settings › Companion feed** (off by default) shares the app's live data with a browser or
+tablet on your home network. The PC keeps doing all the reading; devices only watch, need the
+access code shown there, and are refused from outside the home network. The browser view and
+Android app aren't built yet. The protocol they'll use is in [docs/companion-feed.md](docs/companion-feed.md).
+
+The feed uses ASP.NET Core's built-in web server, so a published build needs the **ASP.NET Core
+Runtime** (alongside the .NET Desktop Runtime), or a self-contained publish.
+
 ## Project layout
 
 ```

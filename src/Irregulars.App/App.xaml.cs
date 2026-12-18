@@ -8,6 +8,7 @@ using Irregulars.App.Shell;
 using Irregulars.App.Theme;
 using Irregulars.Core.Cargo;
 using Irregulars.Core.Events;
+using Irregulars.Core.Feed;
 using Irregulars.Core.External;
 using Irregulars.Core.Infrastructure;
 using Irregulars.Core.Mayday;
@@ -75,6 +76,11 @@ public partial class App : Application
         _services.GetRequiredService<ClipboardWatcher>().Start();
         _services.GetRequiredService<OcrScheduler>().Start();
         _ = LoadExternalDataAsync();
+
+        // Optional companion feed (off unless turned on in Settings › Companion feed).
+        _services.GetRequiredService<FeedSnapshotBuilder>().ModuleIds =
+            _services.GetRequiredService<ModuleRegistry>().All.Select(m => m.Id).ToList();
+        _ = _services.GetRequiredService<LiveFeedServer>().ApplyAsync();
     }
 
     private static IServiceCollection ConfigureServices(AppPaths paths)
@@ -103,6 +109,8 @@ public partial class App : Application
         s.AddSingleton<MaydayMonitor>();
         s.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
         s.AddSingleton<DiscordMaydaySender>();
+        s.AddSingleton<FeedSnapshotBuilder>();
+        s.AddSingleton<LiveFeedServer>();
 
         s.AddSingleton<ThemeManager>();
         s.AddSingleton<HotkeyService>();
@@ -145,6 +153,8 @@ public partial class App : Application
         try
         {
             _services?.GetRequiredService<SettingsStore>().SaveNow();
+            // Close companion connections cleanly; don't let a stuck socket hold up exit.
+            _services?.GetRequiredService<LiveFeedServer>().Dispose();
             _services?.GetRequiredService<ModuleRegistry>().ReleaseAll();
             _services?.Dispose();
         }

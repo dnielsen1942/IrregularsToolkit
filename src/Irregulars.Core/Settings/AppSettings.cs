@@ -37,6 +37,7 @@ public sealed class AppSettings
     public LiveTelemetrySettings LiveTelemetry { get; set; } = new();
 
     public MaydaySettings Mayday { get; set; } = new();
+    public LiveFeedSettings Feed { get; set; } = new();
 
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 800;
@@ -169,4 +170,12 @@ public sealed class MaydayRule
         new() { Metric = MaydayMetric.QuantumFuel, Threshold = 3, SustainSeconds = 5, BeaconType = "stranded", Enabled = false },
         new() { Metric = MaydayMetric.Oxygen, Threshold = 20, BeaconType = "medical" }
     };
+}
+/// <summary>Companion feed for a browser or tablet on the home network. Off by default.</summary>
+public sealed class LiveFeedSettings
+{
+    public bool Enabled { get; set; }
+    public int Port { get; set; } = 29450;
+    /// <summary>Access code devices must present. Generated on first run; can be regenerated.</summary>
+    public string AccessCode { get; set; } = "";
 }
