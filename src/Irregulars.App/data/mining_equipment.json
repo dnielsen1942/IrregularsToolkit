@@ -1,0 +1,32 @@
+{
+  // Mining loadout planner and rock-break calculator.
+  // Laser, module and gadget stats are NOT kept here: they load live from the Star Citizen Wiki API
+  // (built from the game files) and are cached for offline use. This file holds the ships, the
+  // break formula constant, and corrections if the wiki is wrong or behind after a patch.
+
+  // Required power (MW) = mass x massCoefficient / (1 - effective resistance).
+  // 0.2 is the community-fitted value. If rocks the calculator calls breakable won't break in game,
+  // raise it a little; if it's too cautious, lower it.
+  "massCoefficient": 0.2,
+
+  // Which laser power figure to use: "gameData" (from the game files) or "description" (the number
+  // on the in-game item description, which can lag behind balance changes).
+  "powerSource": "gameData",
+
+  // Mining ships and their laser hardpoints.
+  "ships": [
+    { "name": "Prospector", "lasers": 1, "laserSize": 1, "defaultHead": "Arbor MH1 Mining Laser" },
+    { "name": "MOLE", "lasers": 3, "laserSize": 2, "defaultHead": "Arbor MH2 Mining Laser",
+      "notes": "Three turrets; untick a laser if nobody is crewing it." },
+    { "name": "Golem", "lasers": 1, "laserSize": 1, "defaultHead": "Pitman Mining Laser" },
+    { "name": "Custom (size 1)", "lasers": 1, "laserSize": 1 },
+    { "name": "Custom (size 2)", "lasers": 1, "laserSize": 2 }
+  ],
+
+  // Item names to hide from the pickers.
+  "exclude": [],
+
+  // Per-item corrections, by exact name. Any field left out keeps the wiki value.
+  // Example: "Helix I Mining Laser": { "maxPower": 3150, "modifiers": { "resistance": -30 } }
+  "overrides": {}
+}

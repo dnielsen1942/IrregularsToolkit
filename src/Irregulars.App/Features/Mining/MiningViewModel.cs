@@ -6,7 +6,9 @@ using Irregulars.App.Modules;
 using Irregulars.App.Services;
 using Irregulars.Core.Events;
 using Irregulars.Core.External;
+using System.Globalization;
 using Irregulars.Core.Mining;
+using Irregulars.Core.Settings;
 using Irregulars.Core.State;
 using Irregulars.Core.Trading;
 
@@ -28,10 +30,19 @@ public sealed partial class MiningViewModel : FeatureViewModel
     private readonly GameState _state;
     private readonly DispatcherTimer _timer;
     private DateTimeOffset? _volatileStart;
+    private readonly MiningEquipmentCatalog _catalog;
 
     public MiningViewModel(SignatureClassifier classifier, MiningData data, PriceBook prices, OcrScheduler ocr,
-        TerminalDirectory terminals, GameState state, EventBus bus)
+        TerminalDirectory terminals, GameState state, EventBus bus, MiningEquipmentCatalog catalog, SettingsStore settings)
     {
+        _catalog = catalog;
+        Loadout = new MiningLoadoutViewModel(catalog, settings);
+        Loadout.Changed += Recalculate;
+        Action onCatalog = () => OnUi(Loadout.OnCatalogUpdated);
+        catalog.Updated += onCatalog;
+        OnCleanup(() => { catalog.Updated -= onCatalog; Loadout.Changed -= Recalculate; });
+        if (!catalog.Loaded && catalog.Error is null) _ = catalog.LoadAsync();
+
         _classifier = classifier;
         _data = data;
         _prices = prices;
@@ -48,6 +59,7 @@ public sealed partial class MiningViewModel : FeatureViewModel
         terminals.Updated += refreshRefineries;
         OnCleanup(() => terminals.Updated -= refreshRefineries);
         LoadRefineries();
+        Recalculate();
     }
 
     [ObservableProperty] private string _signalInput = "";
@@ -148,6 +160,10 @@ public sealed partial class MiningViewModel : FeatureViewModel
     private void ShowScan(RockScan scan)
     {
         RockType = scan.RockType;
+        // Feed the break calculator; a field the scan didn't read keeps what was there.
+        if (scan.Mass is { } sm) CalcMass = sm.ToString("0", CultureInfo.InvariantCulture);
+        if (scan.Resistance is { } sr) CalcResistance = sr.ToString("0.#", CultureInfo.InvariantCulture);
+        if (scan.Instability is { } si) CalcInstability = si.ToString("0.##", CultureInfo.InvariantCulture);
         Mass = scan.Mass is { } m ? $"{m:N0}" : null;
         Resistance = scan.Resistance is { } r ? $"{r:0}%" : null;
         ResistanceTone = scan.Resistance switch { >= 60 => "bad", >= 35 => "warn", not null => "good", _ => "" };
@@ -194,5 +210,97 @@ public sealed partial class MiningViewModel : FeatureViewModel
             .OrderBy(s => s)
             .Take(20);
         foreach (var r in list) Refineries.Add(r);
+    }
+
+    // ---------------- Break calculator ----------------
+    public MiningLoadoutViewModel Loadout { get; }
+
+    [ObservableProperty] private string _calcMass = "";
+    [ObservableProperty] private string _calcResistance = "";
+    [ObservableProperty] private string _calcInstability = "";
+    [ObservableProperty] private string _breakVerdict = "Enter the rock's mass and resistance, or read a scan.";
+    [ObservableProperty] private string _breakTone = "dim";
+    [ObservableProperty] private string _requiredPower = "";
+    [ObservableProperty] private string _availablePower = "";
+    [ObservableProperty] private string _utilization = "";
+    [ObservableProperty] private double _utilizationBar;
+    [ObservableProperty] private string _utilizationTone = "";
+    [ObservableProperty] private string _effectiveResistance = "";
+    [ObservableProperty] private string _maxMass = "";
+    [ObservableProperty] private string _lasersNeeded = "";
+    [ObservableProperty] private string _estInstability = "";
+    [ObservableProperty] private string _breakAdvice = "";
+
+    partial void OnCalcMassChanged(string value) => Recalculate();
+    partial void OnCalcResistanceChanged(string value) => Recalculate();
+    partial void OnCalcInstabilityChanged(string value) => Recalculate();
+
+    [RelayCommand]
+    private void ClearRock()
+    {
+        CalcMass = "";
+        CalcResistance = "";
+        CalcInstability = "";
+    }
+
+    private static double? Num(string s) =>
+        double.TryParse(s.Replace(",", "").Replace("%", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    private void Recalculate()
+    {
+        if (Loadout is null) return; // property-change callbacks can fire during construction
+        var lasers = Loadout.ResolvedFiring();
+        var power = lasers.Sum(l => l.MaxPower);
+        AvailablePower = power > 0 ? $"{power:N0} MW" : "—";
+
+        if (Num(CalcMass) is not { } mass || mass <= 0 || Num(CalcResistance) is not { } res)
+        {
+            (BreakVerdict, BreakTone) = ("Enter the rock's mass and resistance, or read a scan.", "dim");
+            RequiredPower = Utilization = EffectiveResistance = MaxMass = LasersNeeded = EstInstability = BreakAdvice = "";
+            UtilizationBar = 0;
+            UtilizationTone = "";
+            return;
+        }
+        if (lasers.Count == 0 || power <= 0)
+        {
+            (BreakVerdict, BreakTone) = ("No firing laser in this loadout. Pick a laser head on the Loadout tab.", "warn");
+            RequiredPower = Utilization = EffectiveResistance = MaxMass = LasersNeeded = EstInstability = BreakAdvice = "";
+            UtilizationBar = 0;
+            return;
+        }
+
+        var c = _catalog.Settings.MassCoefficient;
+        var r = BreakCalculator.Calculate(lasers, Loadout.ActiveGadget, new RockInput(mass, res, Num(CalcInstability)), c,
+            _catalog.Gadgets, Loadout.ResolvedFiring(engageAllActives: true));
+
+        RequiredPower = r.Impossible ? "∞" : $"{r.RequiredPower:N0} MW";
+        EffectiveResistance = $"{r.EffectiveResistancePct:0.#}%" +
+                              (Math.Abs(r.ResistanceMultiplier - 1) > 0.001 ? $" (×{r.ResistanceMultiplier:0.###})" : "");
+        MaxMass = $"{r.MaxBreakableMass:N0}";
+        Utilization = r.Impossible ? "—" : $"{r.Utilization * 100:0}%";
+        UtilizationBar = r.Impossible ? 100 : Math.Min(100, r.Utilization * 100);
+        UtilizationTone = r.Utilization <= 0.8 ? "good" : r.Utilization <= 1 ? "warn" : "bad";
+        EstInstability = r.EstimatedInstability is { } ei ? $"{ei:0.##}" : "";
+        LasersNeeded = lasers.Count <= 1 ? "" : r.LasersNeeded is { } n ? $"{n} of {lasers.Count}" : $"more than {lasers.Count}";
+
+        if (r.Breakable)
+        {
+            BreakVerdict = r.Utilization <= 0.8 ? "Breakable" : "Breakable, but close to your limit";
+            BreakTone = r.Utilization <= 0.8 ? "good" : "warn";
+            BreakAdvice = lasers.Count > 1 && r.LasersNeeded is { } k && k < lasers.Count
+                ? $"{k} laser(s) are enough; the others can stay off the rock."
+                : r.Utilization > 0.8 ? "Expect a narrow green zone; ease off near the end of the charge." : "";
+        }
+        else
+        {
+            BreakVerdict = r.Impossible ? "Can't break: resistance reaches 100% with this setup" : "Too much for this loadout";
+            BreakTone = "bad";
+            var tips = new List<string>();
+            if (r.WouldBreakWithActives) tips.Add("It breaks if you use your active module(s).");
+            if (r.GadgetsThatWouldBreak.Count > 0)
+                tips.Add("It breaks with a gadget: " + string.Join(", ", r.GadgetsThatWouldBreak.Take(4)) + ".");
+            if (tips.Count == 0) tips.Add("Bring another ship's lasers onto it, or find a smaller or less resistant rock.");
+            BreakAdvice = string.Join(" ", tips);
+        }
     }
 }

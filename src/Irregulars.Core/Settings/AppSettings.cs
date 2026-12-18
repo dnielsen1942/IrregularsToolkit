@@ -38,6 +38,10 @@ public sealed class AppSettings
 
     public MaydaySettings Mayday { get; set; } = new();
     public LiveFeedSettings Feed { get; set; } = new();
+    public MiningSettings Mining { get; set; } = new();
+
+    /// <summary>Keybind per OCR feature (purpose → gesture, e.g. "mining.scan" → "Ctrl+Alt+M").</summary>
+    public Dictionary<string, string> OcrFeatureKeys { get; set; } = new();
 
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 800;
@@ -178,4 +182,10 @@ public sealed class LiveFeedSettings
     public int Port { get; set; } = 29450;
     /// <summary>Access code devices must present. Generated on first run; can be regenerated.</summary>
     public string AccessCode { get; set; } = "";
+}
+/// <summary>Mining loadouts for the planner and break calculator.</summary>
+public sealed class MiningSettings
+{
+    public List<Irregulars.Core.Mining.MiningLoadout> Loadouts { get; set; } = new();
+    public string? ActiveLoadoutId { get; set; }
 }

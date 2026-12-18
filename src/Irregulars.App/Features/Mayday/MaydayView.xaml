@@ -44,7 +44,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Style="{StaticResource Note}" Text="{Binding Cooldown}"
-                                   Visibility="{Binding Cooldown, Converter={StaticResource NullVis}}"/>
+                                   Visibility="{Binding Cooldown, Converter={StaticResource NotNullVis}}"/>
                     </StackPanel>
                 </Border>
 
@@ -127,7 +127,7 @@
                         <TextBox Style="{StaticResource MonoBox}" Text="{Binding WebhookUrl, UpdateSourceTrigger=PropertyChanged}"/>
                     </DockPanel>
                     <TextBlock Style="{StaticResource Note}" Text="{Binding WebhookCheck}"
-                               Visibility="{Binding WebhookCheck, Converter={StaticResource NullVis}}"/>
+                               Visibility="{Binding WebhookCheck, Converter={StaticResource NotNullVis}}"/>
 
                     <WrapPanel Margin="0,8,0,0">
                         <StackPanel Margin="0,0,24,8">

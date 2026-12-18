@@ -1,0 +1,135 @@
+<UserControl x:Class="Irregulars.App.Features.Refinery.RefineryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Refinery"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:RefineryViewModel}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="JobTemplate" DataType="{x:Type local:JobRow}">
+            <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,8">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Style="{StaticResource GhostButton}" Content="Collected"
+                                Command="{Binding DataContext.CollectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                        <Button Style="{StaticResource GhostButton}" Content="Edit"
+                                Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                        <Button Style="{StaticResource GhostButton}" Content="Remove"
+                                Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Remaining}" FontWeight="SemiBold"
+                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                            <TextBlock Text="{Binding Location}" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Ores}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        <ProgressBar Height="4" Margin="0,6,0,4" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                                     Background="{DynamicResource Brush.Border}" BorderThickness="0"
+                                     Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding ReadyText}"/>
+                            <TextBlock Style="{StaticResource Note}" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
+            <DockPanel Margin="0,0,0,12">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Dim}" Text="{Binding Summary}" VerticalAlignment="Center"/>
+                <TextBlock Style="{StaticResource Heading}" Text="Refinery"/>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <Border Style="{StaticResource PanelAccent}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Running jobs"/>
+                            <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource JobTemplate}"/>
+                            <TextBlock Style="{StaticResource Note}" Text="No refinery jobs tracked yet."
+                                       Visibility="{Binding Active.Count, Converter={StaticResource NullVis}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}" Visibility="{Binding History.Count, Converter={StaticResource NotNullVis}}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Clear" Command="{Binding ClearHistoryCommand}"/>
+                                <TextBlock Style="{StaticResource Label}" Text="Collected" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding History}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:JobRow}">
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding ReadyText}"/>
+                                            <TextBlock Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Location, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Ores, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1">
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Read work order" Command="{Binding CaptureCommand}"
+                                        ToolTip="Reads the 'refinery.jobs' screen region (Settings › Screen reading), or press its keybind (Settings › OCR keybinds)."/>
+                                <TextBlock Style="{StaticResource Label}" Text="{Binding FormTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding FormNote}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{Binding FormNoteTone, Converter={StaticResource ToneBrush}}"/>
+
+                            <TextBlock Style="{StaticResource Label}" Text="Refinery"/>
+                            <TextBox Text="{Binding FormLocation, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Ores (name and refined SCU, comma separated)"/>
+                            <TextBox Text="{Binding FormOres, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" ToolTip="e.g. Quantanium 12.5, Gold 3"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Method"/>
+                            <ComboBox IsEditable="True" ItemsSource="{Binding Methods}" Text="{Binding FormMethod, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,8"/>
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Style="{StaticResource Label}" Text="Time left"/>
+                                    <TextBox Width="120" Style="{StaticResource MonoBox}" Text="{Binding FormTime, UpdateSourceTrigger=PropertyChanged}" ToolTip="e.g. 2h 15m, or 01:45:00"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Style="{StaticResource Label}" Text="Cost (aUEC)"/>
+                                    <TextBox Width="120" Style="{StaticResource MonoBox}" Text="{Binding FormCost, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Style="{StaticResource AccentButton}" Content="{Binding SaveText}" Command="{Binding SaveFormCommand}"/>
+                                <Button Style="{StaticResource GhostButton}" Content="Clear" Margin="6,0,0,0" Command="{Binding ResetFormCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="How it works"/>
+                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                                       Text="Star Citizen's telemetry doesn't include refinery jobs, so they're read off the screen. Draw a 'refinery.jobs' region in Settings › Screen reading around a work order on the refinery terminal (ores, method, time). Each job's finish time is saved, so the countdown is right after closing the app, and you're alerted once when it's ready (the alert also goes in the Journal). Refinery jobs keep running while you're logged out."/>
+                            <TextBlock Style="{StaticResource Label}" Text="Last capture" Margin="0,10,0,2"
+                                       Visibility="{Binding RawText, Converter={StaticResource NotNullVis}}"/>
+                            <TextBox Style="{StaticResource MonoBox}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="140"
+                                     VerticalScrollBarVisibility="Auto" Text="{Binding RawText, Mode=OneWay}"
+                                     Visibility="{Binding RawText, Converter={StaticResource NotNullVis}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

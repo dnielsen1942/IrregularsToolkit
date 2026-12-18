@@ -6,9 +6,8 @@
              xmlns:c="clr-namespace:Irregulars.App.Controls"
              xmlns:local="clr-namespace:Irregulars.App.Features.Mining"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance local:MiningViewModel}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,8,0">
-            <DockPanel Margin="0,0,0,12">
+    <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,8,12">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="Read signal" Command="{Binding ReadSignalCommand}" ToolTip="OCR the 'mining.signal' region now"/>
                     <Button Content="Read scan" Command="{Binding ReadScanCommand}" Style="{StaticResource AccentButton}" ToolTip="OCR the 'mining.scan' region now"/>
@@ -16,6 +15,10 @@
                 <TextBlock Style="{StaticResource Heading}" Text="Mining"/>
             </DockPanel>
 
+        <TabControl>
+        <TabItem Header="Scan &amp; break">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -134,6 +137,178 @@
                     </Expander>
                 </StackPanel>
             </Border>
+
+            <!-- Break calculator -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" VerticalAlignment="Center">
+                            <Run Text="Using loadout:"/> <Run Text="{Binding Loadout.Selected.Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                            <Run Text="·"/> <Run Text="{Binding AvailablePower, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Label}" Text="Can I break it?"/>
+                    </DockPanel>
+                    <WrapPanel Margin="0,2,0,6">
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Mass"/>
+                            <TextBox Width="110" Style="{StaticResource MonoBox}" AutomationProperties.Name="Rock mass" Text="{Binding CalcMass, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Resistance %"/>
+                            <TextBox Width="90" Style="{StaticResource MonoBox}" AutomationProperties.Name="Rock resistance" Text="{Binding CalcResistance, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Instability"/>
+                            <TextBox Width="90" Style="{StaticResource MonoBox}" AutomationProperties.Name="Rock instability" Text="{Binding CalcInstability, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <Button Style="{StaticResource GhostButton}" Content="Clear" VerticalAlignment="Bottom" Margin="0,0,0,6" Command="{Binding ClearRockCommand}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding BreakVerdict}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Foreground="{Binding BreakTone, Converter={StaticResource ToneBrush}}"/>
+                    <ProgressBar Height="6" Margin="0,6,0,6" Minimum="0" Maximum="100" Value="{Binding UtilizationBar, Mode=OneWay}"
+                                 Background="{DynamicResource Brush.Border}" BorderThickness="0"
+                                 Foreground="{Binding UtilizationTone, Converter={StaticResource ToneBrush}}"/>
+                    <WrapPanel>
+                        <c:Readout Label="Power needed" Value="{Binding RequiredPower}"/>
+                        <c:Readout Label="Power available" Value="{Binding AvailablePower}"/>
+                        <c:Readout Label="Load" Value="{Binding Utilization}" Tone="{Binding UtilizationTone}"/>
+                        <c:Readout Label="Effective resistance" Value="{Binding EffectiveResistance}"/>
+                        <c:Readout Label="Max mass at this resistance" Value="{Binding MaxMass}"/>
+                        <c:Readout Label="Lasers needed" Value="{Binding LasersNeeded}"/>
+                        <c:Readout Label="Instability with loadout" Value="{Binding EstInstability}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding BreakAdvice}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Visibility="{Binding BreakAdvice, Converter={StaticResource NotNullVis}}"/>
+                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Filled from each scan; you can type values too. Uses the community break model (power needed = mass × 0.2 ÷ (1 − resistance)) from mort13's Breakability Chart. Instability doesn't decide whether a rock breaks, only how hard the charge is to hold. Treat a load near 100% as a coin toss until the model is checked against 5.0."/>
+                </StackPanel>
+            </Border>
         </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+        </TabItem>
+
+        <!-- ================= Loadout planner ================= -->
+        <TabItem Header="Loadout">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Loadout}">
+        <StackPanel Margin="0,0,8,0">
+            <Border Style="{StaticResource PanelAccent}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="New" Command="{Binding NewLoadoutCmdCommand}"/>
+                            <Button Style="{StaticResource GhostButton}" Content="Duplicate" Command="{Binding DuplicateCommand}"/>
+                            <Button Style="{StaticResource GhostButton}" Content="Delete" Command="{Binding DeleteCommand}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Loadout" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Saved loadouts"/>
+                            <ComboBox Width="220" ItemsSource="{Binding Loadouts}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Name"/>
+                            <TextBox Width="200" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Ship"/>
+                            <ComboBox Width="160" ItemsSource="{Binding Ships}" SelectedItem="{Binding Ship}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,6">
+                            <TextBlock Style="{StaticResource Label}" Text="Total laser power"/>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding TotalPower}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding ShipNote}" TextWrapping="Wrap"
+                               Visibility="{Binding ShipNote, Converter={StaticResource NotNullVis}}"/>
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Lasers}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:LaserRow}">
+                        <Border Style="{StaticResource Panel}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Right" Content="Firing" IsChecked="{Binding Firing}" VerticalAlignment="Center"
+                                              ToolTip="Untick to leave this laser out of the break calculation (e.g. nobody in that turret)."/>
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Power}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="{Binding Title}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ComboBox Width="300" HorizontalAlignment="Left" Margin="0,4,0,2" ItemsSource="{Binding Heads}" SelectedItem="{Binding Head}"/>
+                                <TextBlock Style="{StaticResource Note}" Text="{Binding HeadInfo}"/>
+                                <ItemsControl ItemsSource="{Binding Slots}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:ModuleSlot}">
+                                            <StackPanel Margin="0,2">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ComboBox Width="260" ItemsSource="{Binding Choices}" SelectedItem="{Binding Module}"/>
+                                                    <CheckBox Content="Engaged" Margin="10,0,0,0" VerticalAlignment="Center" IsChecked="{Binding Engaged}"
+                                                              Visibility="{Binding IsActive, Converter={StaticResource BoolVis}}"
+                                                              ToolTip="Active modules only count while switched on. Tick to include it in the break calculation."/>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding Info}" TextWrapping="Wrap"
+                                                           Visibility="{Binding Info, Converter={StaticResource NotNullVis}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Stats}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:StatChip}">
+                                            <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="0,0,6,4">
+                                                <TextBlock FontSize="11">
+                                                    <Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                                    <Run Text="{Binding Value, Mode=OneWay}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Gadget"/>
+                    <ComboBox Width="260" HorizontalAlignment="Left" ItemsSource="{Binding GadgetChoices}" SelectedItem="{Binding Gadget}"/>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding GadgetInfo}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Combined effect on the rock"/>
+                    <ItemsControl ItemsSource="{Binding Combined}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:StatChip}">
+                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="2" Padding="6,1" Margin="0,0,6,4">
+                                    <TextBlock>
+                                        <Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                        <Run Text="{Binding Value, Mode=OneWay}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Note}" Text="No modifiers." Visibility="{Binding Combined.Count, Converter={StaticResource NullVis}}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Refresh" Command="{Binding RefreshDataCommand}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Equipment data" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding DataStatus}" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Laser heads, modules and gadgets come from the Star Citizen Wiki's game data, refreshed daily. Ships and their hardpoints, and any per-item corrections, are in mining_equipment.json (Settings › Data files)."/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </ScrollViewer>
+        </TabItem>
+        </TabControl>
+    </DockPanel>
 </UserControl>

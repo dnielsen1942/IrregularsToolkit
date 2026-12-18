@@ -1,0 +1,18 @@
+{
+  // Refinery tracker. Refining method names the OCR reader looks for on the refinery terminal.
+  // Add or rename entries here if a patch changes them.
+  "methods": [
+    "Cormack Method",
+    "Dinyx Solventation",
+    "Electrostarolysis",
+    "Ferron Exchange",
+    "Gaskin Process",
+    "Kazen Winnowing",
+    "Pyrometric Chromalysis",
+    "Thermonatic Deposition",
+    "XCR Reaction"
+  ],
+
+  // Collected jobs older than this many days are cleared from the history list.
+  "historyDays": 14
+}

@@ -13,6 +13,7 @@ using Irregulars.Core.External;
 using Irregulars.Core.Infrastructure;
 using Irregulars.Core.Mayday;
 using Irregulars.Core.Mining;
+using Irregulars.Core.Refinery;
 using Irregulars.Core.Missions;
 using Irregulars.Core.Settings;
 using Irregulars.Core.State;
@@ -64,6 +65,14 @@ public partial class App : Application
         live.Updated += state.ApplyLive;
         _services.GetRequiredService<MaydayService>();
 
+        // Refinery jobs are tracked even when the Refinery page is hidden or closed.
+        _services.GetRequiredService<RefineryJobStore>();
+        bus.Subscribe(EventTypes.RefineryJobReady, _ => Dispatcher.BeginInvoke(() =>
+        {
+            System.Media.SystemSounds.Asterisk.Play();
+            if (MainWindow is { IsActive: false } w) FlashTaskbar(w);
+        }));
+
         var window = new MainWindow { DataContext = _services.GetRequiredService<MainViewModel>() };
         MainWindow = window;
         window.Show();
@@ -105,6 +114,8 @@ public partial class App : Application
         s.AddSingleton<CargoGridLibrary>();
         s.AddSingleton<SignatureClassifier>();
         s.AddSingleton<MiningData>();
+        s.AddSingleton<MiningEquipmentCatalog>();
+        s.AddSingleton<RefineryJobStore>();
         s.AddSingleton<GameTelemetryClient>();
         s.AddSingleton<MaydayMonitor>();
         s.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
@@ -131,13 +142,32 @@ public partial class App : Application
         {
             await Task.WhenAll(
                 sp.GetRequiredService<ShipCatalog>().LoadAsync(),
-                sp.GetRequiredService<TerminalDirectory>().LoadAsync());
+                sp.GetRequiredService<TerminalDirectory>().LoadAsync(),
+                sp.GetRequiredService<MiningEquipmentCatalog>().LoadAsync());
             await sp.GetRequiredService<PriceBook>().RefreshAsync();
         }
         catch (Exception ex)
         {
             Log.Error("Loading external data failed", ex);
         }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FLASHWINFO info);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
+
+    /// <summary>Flash the taskbar button until the window is brought forward.</summary>
+    private static void FlashTaskbar(Window w)
+    {
+        var info = new FLASHWINFO
+        {
+            hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle,
+            dwFlags = 0x2 | 0xC // FLASHW_TRAY | FLASHW_TIMERNOFG
+        };
+        info.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(info);
+        FlashWindowEx(ref info);
     }
 
     private void OnUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -155,6 +185,7 @@ public partial class App : Application
             _services?.GetRequiredService<SettingsStore>().SaveNow();
             // Close companion connections cleanly; don't let a stuck socket hold up exit.
             _services?.GetRequiredService<LiveFeedServer>().Dispose();
+            _services?.GetRequiredService<RefineryJobStore>().Dispose();
             _services?.GetRequiredService<ModuleRegistry>().ReleaseAll();
             _services?.Dispose();
         }

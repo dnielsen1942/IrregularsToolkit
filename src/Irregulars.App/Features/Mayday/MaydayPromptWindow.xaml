@@ -76,11 +76,11 @@
                 </Grid>
 
                 <TextBlock Style="{StaticResource Note}" Text="{Binding Extra}" Margin="110,2,0,0"
-                           Visibility="{Binding Extra, Converter={StaticResource NullVis}}"/>
+                           Visibility="{Binding Extra, Converter={StaticResource NotNullVis}}"/>
 
                 <TextBlock Text="{Binding Status}" Margin="0,10,0,0" TextWrapping="Wrap"
                            Foreground="{DynamicResource Brush.Warn}"
-                           Visibility="{Binding Status, Converter={StaticResource NullVis}}"/>
+                           Visibility="{Binding Status, Converter={StaticResource NotNullVis}}"/>
 
                 <DockPanel Margin="0,14,0,0" LastChildFill="False">
                     <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Refresh from game"

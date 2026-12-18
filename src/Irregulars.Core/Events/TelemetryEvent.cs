@@ -66,6 +66,8 @@ public static class EventTypes
     public const string SeatLeft = "SeatLeft";
     public const string TelemetryServiceReady = "TelemetryServiceReady";
     public const string MaydaySent = "MaydaySent";
+    public const string RefineryJobStarted = "RefineryJobStarted";
+    public const string RefineryJobReady = "RefineryJobReady";
     public const string ContractAccepted = "ContractAccepted";
     public const string ContractCompleted = "ContractCompleted";
     public const string ContractFailed = "ContractFailed";

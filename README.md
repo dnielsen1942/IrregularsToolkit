@@ -33,13 +33,54 @@ dotnet publish src/Irregulars.App -c Release -r win-x64 --self-contained -o publ
 | OCR (Windows built-in engine) | Anything on screen: mining scan panel, radar signal, salvage scan, terminal prices, HUD shield/hull/speed | You draw the boxes in **Settings → Screen reading** and give each a *purpose*. Run the game Borderless/Windowed. |
 | Clipboard | Exact coordinates from `/showlocation` | Automatic. |
 | UEX API | Commodity prices, terminals, ships (cargo, roles) | Cached on disk; works offline from the cache. |
-| Star Citizen Wiki API | Ship performance and defence figures | Best effort; shown when available. |
+| Star Citizen Wiki API | Ship performance and defence figures; mining laser heads, modules and gadgets | Best effort for ships. Mining equipment is refreshed daily and cached; the game version it reflects is shown on the Mining › Loadout tab. |
 | RSI website | Organization and enlisted date for your handle | Optional (Settings). |
 
 Without live telemetry (game closed, telemetry off, or before 5.0), shield/hull, speed, fuel and
 health only come from OCR of the HUD. The telemetry schema files and CIG's licence are in
 `src/Irregulars.Core/Telemetry/Live/proto/`. Irregulars Toolkit is an unofficial fan tool, not
 affiliated with Cloud Imperium Games, and must stay free to use under that licence.
+
+**Where Trading gets prices:** UEX (all terminals, refreshed every 15 minutes) *and* prices you read
+off an in-game commodity terminal (Trading › Capture, or its keybind, using the `trading.terminal`
+screen region). You check the captured prices before saving; saved ones replace UEX's for that
+terminal for 3 hours and feed the trade finder. Game.log buy/sell lines go in the Journal but don't
+change prices, and 5.0 telemetry has no price data.
+
+## Mining loadouts and break calculator
+
+**Mining › Loadout** builds named loadouts: ship (sets how many lasers and their size), a laser head
+per hardpoint, modules in the head's slots (active modules count only when ticked *Engaged*), and a
+gadget. Heads, modules and gadgets come from the Star Citizen Wiki; ships, hardpoints and any
+per-item correction are in `mining_equipment.json`.
+
+**Mining › Scan & break** fills the rock's mass, resistance and instability from each scan (or type
+them) and says whether the active loadout can break it, using the community model from mort13's
+Breakability Chart (MIT): *power needed = mass × 0.2 ÷ (1 − effective resistance)*, where every
+head, module and the gadget multiply resistance, and laser power adds up. When it can't, it says
+whether your active modules or a gadget would do it.
+
+Two things to check once 5.0 is live:
+
+* **Laser power figure.** The wiki's game data and the item description disagree (e.g. Helix I
+  3,900 vs 3,150 MW). Game data is used; set `"powerSource": "description"` in
+  `mining_equipment.json` to switch, or correct one item under `overrides`.
+* **The 0.2 constant** (`massCoefficient`) comes from community testing on earlier patches.
+
+## Refinery
+
+**Refinery** tracks refinery jobs. Telemetry doesn't include them, so *Read work order* reads a
+`refinery.jobs` screen region drawn around the work order on the refinery terminal (ores and SCU,
+method, cost, time left), and you check it before tracking it. Jobs can also be typed in. Each
+job stores its finish time, so countdowns are right after closing the app. When one finishes the
+app plays a sound, flashes its taskbar button and writes it to the Journal (once per job).
+
+## OCR keybinds
+
+**Settings › OCR keybinds** gives each screen-reading feature a key that reads all of its regions,
+even while the game has focus. Features that already have a trigger (a region with its own hotkey
+or an auto-read interval) don't need one, so they show that instead. Clashes between keys are
+reported in the Status column.
 
 ## MAYDAY
 
@@ -78,7 +119,8 @@ src/Irregulars.Core      Logic only, no UI. Unit-tested.
   Missions/              Contract tracking, route planner
   Cargo/                 Cargo grids + loading planner
   Trading/               Price book, trade finder, terminal OCR parser
-  Mining/                Signature classifier, scan parser
+  Mining/                Signature classifier, scan parser, equipment catalog, break calculator
+  Refinery/              Refinery jobs (saved with finish times) and work-order OCR parser
   External/              UEX client, ship catalog, terminal directory, HTTP cache
   Storage/               SQLite journal, ledger, observed prices
 src/Irregulars.App       WPF desktop app
@@ -131,10 +173,17 @@ purpose in Settings, and listen for `EventTypes.OcrRead` where `e.Get("purpose")
   dotnet test tests/Irregulars.Core.Tests --filter RealLogSmokeTest --logger "console;verbosity=detailed"
   ```
 * **Rock signatures changed**: edit `mining_signatures.json`.
+* **Mining equipment looks wrong**: check what the planner gets from the wiki:
+  ```powershell
+  $env:IRREGULARS_LIVE_MINING = "1"
+  dotnet test tests/Irregulars.Core.Tests --filter LiveMiningDataSmokeTest --logger "console;verbosity=detailed"
+  ```
+  Then correct items under `overrides` in `mining_equipment.json`.
 * **A ship's cargo grid is wrong or missing**: edit `cargo_grids.json`.
 
 Edited data files live in `%APPDATA%\IrregularsToolkit\data` and override the bundled ones.
 
 ## Your data
 
-Settings, the journal database, cached downloads and logs are in `%APPDATA%\IrregularsToolkit`.
+Settings (including mining loadouts and OCR keybinds), refinery jobs (`refinery_jobs.json`), the
+journal database, cached downloads and logs are in `%APPDATA%\IrregularsToolkit`.

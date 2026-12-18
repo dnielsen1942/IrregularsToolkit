@@ -5,9 +5,15 @@ using Irregulars.Core.Settings;
 
 namespace Irregulars.App.Services;
 
+/// <summary>How a feature keybind ended up after registering.</summary>
+public enum KeyState { None, Registered, Covered, Duplicate, Failed, Invalid }
+
 /// <summary>
 /// Turns configured OCR regions into telemetry: reads them on a timer or hotkey and publishes
 /// "OcrRead" events tagged with the region's purpose, which feature pages listen for.
+/// Triggers: a region's own hotkey, a region's auto-read interval, a page's Read button, or a
+/// feature keybind (Settings › Screen reading), which reads every region of that purpose. A feature
+/// keybind is only used when the feature has no other trigger.
 /// </summary>
 public sealed class OcrScheduler : IDisposable
 {
@@ -19,6 +25,7 @@ public sealed class OcrScheduler : IDisposable
     private readonly Dictionary<string, DateTime> _lastRun = new();
     private readonly HashSet<string> _busy = new();
     private readonly List<IDisposable> _hotkeyRegs = new();
+    private readonly Dictionary<string, (KeyState State, string Detail)> _featureKeys = new();
 
     public OcrScheduler(OcrService ocr, EventBus bus, SettingsStore settings, HotkeyService hotkeys)
     {
@@ -34,6 +41,12 @@ public sealed class OcrScheduler : IDisposable
     public Dictionary<string, string> LastText { get; } = new();
 
     public event Action<OcrRegion, string>? Read;
+
+    /// <summary>Raised after hotkeys are (re)registered, so Settings can show each keybind's state.</summary>
+    public event Action? KeysChanged;
+
+    public (KeyState State, string Detail) FeatureKeyState(string purpose) =>
+        _featureKeys.TryGetValue(purpose, out var s) ? s : (KeyState.None, "");
 
     public void Start()
     {
@@ -96,13 +109,46 @@ public sealed class OcrScheduler : IDisposable
     {
         foreach (var h in _hotkeyRegs) h.Dispose();
         _hotkeyRegs.Clear();
+        _featureKeys.Clear();
+        var used = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // gesture -> who has it
+
+        // Region hotkeys first: they're the existing triggers.
         foreach (var r in _settings.Current.OcrRegions.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.Hotkey)))
         {
             var region = r;
+            var gesture = OcrFeatures.NormalizeGesture(r.Hotkey);
+            if (used.ContainsKey(gesture))
+            {
+                Log.Warn($"Hotkey '{r.Hotkey}' for region '{r.Name}' is already used by {used[gesture]}.");
+                continue;
+            }
             var reg = _hotkeys.Register(r.Hotkey, () => _ = RunAsync(region));
-            if (reg is not null) _hotkeyRegs.Add(reg);
+            if (reg is not null) { _hotkeyRegs.Add(reg); used[gesture] = $"region \"{r.Name}\""; }
             else Log.Warn($"Hotkey '{r.Hotkey}' for region '{r.Name}' couldn't be registered (invalid or in use).");
         }
+
+        // Then one keybind per feature, only where the feature has no trigger already.
+        foreach (var (purpose, raw) in _settings.Current.OcrFeatureKeys)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var existing = OcrFeatures.ExistingTrigger(purpose, _settings.Current.OcrRegions);
+            if (existing is not null) { _featureKeys[purpose] = (KeyState.Covered, existing); continue; }
+            if (!HotkeyService.TryParse(raw, out _, out _)) { _featureKeys[purpose] = (KeyState.Invalid, "Not a valid key combination"); continue; }
+            var gesture = OcrFeatures.NormalizeGesture(raw);
+            if (used.TryGetValue(gesture, out var who)) { _featureKeys[purpose] = (KeyState.Duplicate, $"Already used by {who}"); continue; }
+
+            var p = purpose;
+            var reg = _hotkeys.Register(raw, () => _ = TriggerAsync(p));
+            if (reg is null)
+            {
+                _featureKeys[purpose] = (KeyState.Failed, "Another program already uses this combination");
+                continue;
+            }
+            _hotkeyRegs.Add(reg);
+            used[gesture] = OcrFeatures.All.FirstOrDefault(f => f.Purpose == purpose)?.Title ?? purpose;
+            _featureKeys[purpose] = (KeyState.Registered, "Active");
+        }
+        KeysChanged?.Invoke();
     }
 
     public void Dispose()

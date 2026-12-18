@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:local="clr-namespace:Irregulars.App.Features.Settings"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance local:SettingsViewModel}">
     <TabControl>
         <!-- ================= General ================= -->
@@ -210,7 +211,7 @@
                                 </StackPanel>
                                 <StackPanel Margin="0,0,12,8">
                                     <TextBlock Style="{StaticResource Label}" Text="Hotkey"/>
-                                    <TextBox Width="130" Text="{Binding Hotkey, UpdateSourceTrigger=LostFocus}" ToolTip="e.g. Ctrl+Alt+M. Works while the game has focus."/>
+                                    <c:HotkeyBox Width="130" Gesture="{Binding Hotkey}"/>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,12,8">
                                     <TextBlock Style="{StaticResource Label}" Text="Auto-read every (ms, 0 = off)"/>
@@ -256,6 +257,56 @@
                     </Border>
                 </ScrollViewer>
             </Grid>
+        </TabItem>
+
+        <!-- ================= OCR keybinds ================= -->
+        <TabItem Header="OCR keybinds">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Style="{StaticResource Panel}" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="One key to read each screen-reading feature"/>
+                        <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Text="Pressing the keybind reads every enabled region of that feature, even while the game has focus. A feature that already has a trigger (a region with its own hotkey, or one that reads automatically) doesn't need one, so the box is left out. Ctrl+Alt+letter combinations rarely clash with Star Citizen's own keys; a combination set here is taken from the game while the toolkit runs."/>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220"/>
+                                <ColumnDefinition Width="90"/>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Feature"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource Label}" Text="Page"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="Keybind"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="Status"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding FeatureKeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:FeatureKeyRow}">
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="170"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="{Binding Purpose}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Dim}" Text="{Binding Page}" VerticalAlignment="Center"/>
+                                        <c:HotkeyBox Grid.Column="2" Width="150" HorizontalAlignment="Left" Gesture="{Binding Gesture}"
+                                                     Visibility="{Binding CanSet, Converter={StaticResource BoolVis}}"/>
+                                        <TextBlock Grid.Column="2" Style="{StaticResource Note}" Text="Already triggered" VerticalAlignment="Center"
+                                                   Visibility="{Binding CanSet, Converter={StaticResource NotBoolVis}}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
         </TabItem>
 
         <!-- ================= Data files ================= -->

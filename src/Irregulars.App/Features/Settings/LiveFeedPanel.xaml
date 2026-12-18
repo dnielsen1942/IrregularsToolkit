@@ -40,7 +40,7 @@
                             </StackPanel>
                         </StackPanel>
                     </WrapPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="{Binding Copied}" Visibility="{Binding Copied, Converter={StaticResource NullVis}}"/>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Copied}" Visibility="{Binding Copied, Converter={StaticResource NotNullVis}}"/>
                 </StackPanel>
             </Border>
 

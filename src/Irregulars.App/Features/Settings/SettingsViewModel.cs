@@ -54,6 +54,10 @@ public sealed partial class SettingsViewModel : FeatureViewModel
         LoadColors();
         foreach (var r in s.OcrRegions) Regions.Add(new RegionItem(r, settings));
         SelectedRegion = Regions.FirstOrDefault();
+        foreach (var f in OcrFeatures.All) FeatureKeys.Add(new FeatureKeyRow(f, settings, scheduler));
+        Action onKeys = () => OnUi(() => { foreach (var k in FeatureKeys) k.Refresh(); });
+        scheduler.KeysChanged += onKeys;
+        OnCleanup(() => scheduler.KeysChanged -= onKeys);
 
         Fonts = System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(f => f).ToList();
 
@@ -189,11 +193,9 @@ public sealed partial class SettingsViewModel : FeatureViewModel
     // ---------- Screen reading ----------
     public ObservableCollection<RegionItem> Regions { get; } = new();
 
-    public IReadOnlyList<string> KnownPurposes { get; } = new[]
-    {
-        "mining.scan", "mining.signal", "salvage.scan", "trading.terminal",
-        "flight.speed", "flight.shield", "flight.hull", "flight.fuel", "flight.quantum", "combat.target"
-    };
+    public IReadOnlyList<string> KnownPurposes => OcrFeatures.Purposes;
+
+    public System.Collections.ObjectModel.ObservableCollection<FeatureKeyRow> FeatureKeys { get; } = new();
 
     public string OcrStatus => _ocr.Available
         ? $"Windows OCR ready ({_ocr.Language}). Run the game in Borderless or Windowed mode so it can be captured."
@@ -263,6 +265,8 @@ public sealed partial class SettingsViewModel : FeatureViewModel
         new DataFileRow("hauling_patterns.json", "How contract objectives become cargo lines"),
         new DataFileRow("mining_signatures.json", "Radar signature values for rocks and salvage"),
         new DataFileRow("mining_ores.json", "Ore names, value tiers, volatile timer"),
+        new DataFileRow("mining_equipment.json", "Mining ships, break formula constant, laser/module corrections"),
+        new DataFileRow("refinery.json", "Refining method names for the refinery reader"),
         new DataFileRow("cargo_grids.json", "Ship cargo grid layouts"),
         new DataFileRow("locations.json", "Readable names for location codes"),
         new DataFileRow("flight_reference.json", "Flight checklists")
