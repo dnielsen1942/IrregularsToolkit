@@ -1,0 +1,100 @@
+<Window x:Class="Irregulars.App.Features.Mayday.MaydayPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Irregulars.App.Features.Mayday"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance local:MaydayPromptViewModel}"
+        Title="MAYDAY" Width="560" SizeToContent="Height" Topmost="True" ShowInTaskbar="True"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{DynamicResource Brush.Bg}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{DynamicResource Font.Ui}" FontSize="{DynamicResource Font.Size}">
+    <Border BorderBrush="{DynamicResource Brush.Bad}" BorderThickness="2">
+        <DockPanel>
+            <!-- Header: drag to move -->
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.Bad}" Padding="16,10"
+                    MouseLeftButtonDown="Header_MouseDown">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Trigger}" Foreground="White" Opacity="0.85"
+                               VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Small}"/>
+                    <TextBlock Text="{Binding Heading}" Foreground="White" FontWeight="Bold"
+                               FontSize="{DynamicResource Font.Size.Large}"/>
+                </DockPanel>
+            </Border>
+
+            <StackPanel Margin="16,12,16,16">
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
+                           Text="Check the details, then Send to post to the org MAYDAY channel. Nothing is sent unless you press Send."/>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="110"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="0,0,8,6"/>
+                        </Style>
+                    </Grid.Resources>
+
+                    <TextBlock Text="Type"/>
+                    <ComboBox Grid.Column="1" Margin="0,0,0,6" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock><Run Text="{Binding Display, Mode=OneWay}"/><Run Text="  ·  " Foreground="{DynamicResource Brush.TextDim}"/><Run Text="{Binding Description, Mode=OneWay}" Foreground="{DynamicResource Brush.TextDim}"/></TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="1" Text="Caller"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" Text="{Binding Handle, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="2" Text="Location"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
+                             Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="3" Text="Ship"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Margin="0,0,0,6" Text="{Binding Ship, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="4" Text="Status"/>
+                    <TextBox Grid.Row="4" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap" Style="{StaticResource MonoBox}"
+                             Text="{Binding Condition, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="5" Text="Message" VerticalAlignment="Top" Margin="0,4,8,6"/>
+                    <TextBox Grid.Row="5" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap" AcceptsReturn="True"
+                             MinHeight="54" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"/>
+                </Grid>
+
+                <TextBlock Style="{StaticResource Note}" Text="{Binding Extra}" Margin="110,2,0,0"
+                           Visibility="{Binding Extra, Converter={StaticResource NullVis}}"/>
+
+                <TextBlock Text="{Binding Status}" Margin="0,10,0,0" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Brush.Warn}"
+                           Visibility="{Binding Status, Converter={StaticResource NullVis}}"/>
+
+                <DockPanel Margin="0,14,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Refresh from game"
+                            Command="{Binding RefreshCommand}" ToolTip="Re-read location and ship status from live telemetry"/>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Copy SCORG /mayday" Margin="6,0,0,0"
+                            Command="{Binding CopyScorgCommand}"
+                            ToolTip="Copies a /mayday command for the SCORG bot, to fire a SCORG site beacon as well"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Background="{DynamicResource Brush.Bad}"
+                            Content="Send MAYDAY" Command="{Binding SendCommand}" Margin="6,0,0,0" Padding="18,6"
+                            Visibility="{Binding Done, Converter={StaticResource NotBoolVis}}"/>
+                    <Button DockPanel.Dock="Right" Content="{Binding Done, Converter={x:Static local:MaydayPromptWindow.DismissText}}"
+                            Command="{Binding DismissCommand}" IsCancel="True"/>
+                </DockPanel>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

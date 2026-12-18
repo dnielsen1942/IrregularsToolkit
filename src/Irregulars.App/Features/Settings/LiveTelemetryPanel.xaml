@@ -1,0 +1,49 @@
+<UserControl x:Class="Irregulars.App.Features.Settings.LiveTelemetryPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Settings"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:LiveTelemetryViewModel}">
+    <StackPanel>
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Reconnect" Command="{Binding ReconnectCommand}"/>
+                    <CheckBox DockPanel.Dock="Right" Margin="0,0,16,0" Content="Use live telemetry" IsChecked="{Binding Enabled}" VerticalAlignment="Center"/>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Star Citizen live telemetry"/>
+                        <TextBlock Text="{Binding Status}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding Detail}"/>
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
+                           Text="Star Citizen 5.0 streams your ship and character state to apps on this PC (official, read-only here). Where it covers a value (location, ship, seat, hull, shields, fuel, health, quantum travel, CrimeStat, tracked contract), the toolkit uses it instead of Game.log or screen reading."/>
+
+                <WrapPanel>
+                    <StackPanel Margin="0,0,24,8">
+                        <TextBlock Style="{StaticResource Label}" Text="Passphrase"/>
+                        <TextBox Width="300" Style="{StaticResource MonoBox}" Text="{Binding Passphrase, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,8">
+                        <TextBlock Style="{StaticResource Label}" Text="Port (blank = auto)"/>
+                        <TextBox Width="80" Style="{StaticResource MonoBox}" Text="{Binding Port, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Label}" Text="Turning it on in the game (one time)"/>
+                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap">
+                    1. In Star Citizen: Options › Comms, FOIP, VR &amp; Head Tracking, scroll to the bottom.<LineBreak/>
+                    2. Set Game Telemetry to Yes. Leave Local Services Access on Local Only.<LineBreak/>
+                    3. Copy the Game Telemetry Passphrase and paste it above. (If you set one in user.cfg, it's read automatically.)<LineBreak/>
+                    4. Game Telemetry Actions can stay off; this app only reads.<LineBreak/>
+                    Pressing Regenerate in the game invalidates the old passphrase; paste the new one here.
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

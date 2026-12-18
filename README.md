@@ -28,6 +28,7 @@ dotnet publish src/Irregulars.App -c Release -r win-x64 --self-contained -o publ
 
 | Source | What it gives | Notes |
 |---|---|---|
+| **Game telemetry (5.0)** | Hull, shield faces, fuel, speed, altitude, quantum travel, master mode, warnings, power; your health, oxygen, location, jurisdiction, armistice, seat, activity, CrimeStat, wallet, tracked contract | CIG's official local stream (`127.0.0.1:2942`). Turn on in game: *Options › Comms, FOIP, VR & Head Tracking › Game Telemetry = Yes*, and paste the passphrase into **Settings › Live telemetry**. Read-only: the app never triggers game actions. Where it covers a value it wins over Game.log and OCR. |
 | `Game.log` (LIVE folder) | Login, shard, location, ship entered/left, deaths & kills, vehicle damage, contracts & objectives, some purchases | Parsed by rules in `data/log_rules.json`. Rules marked `"verified": false` still need checking against a current log. |
 | OCR (Windows built-in engine) | Anything on screen: mining scan panel, radar signal, salvage scan, terminal prices, HUD shield/hull/speed | You draw the boxes in **Settings → Screen reading** and give each a *purpose*. Run the game Borderless/Windowed. |
 | Clipboard | Exact coordinates from `/showlocation` | Automatic. |
@@ -35,8 +36,27 @@ dotnet publish src/Irregulars.App -c Release -r win-x64 --self-contained -o publ
 | Star Citizen Wiki API | Ship performance and defence figures | Best effort; shown when available. |
 | RSI website | Organization and enlisted date for your handle | Optional (Settings). |
 
-Things the game does **not** expose in its log: shield/hull/armor percentages, speed, fuel levels,
-health, stamina. Those can only come from OCR of the HUD.
+Without live telemetry (game closed, telemetry off, or before 5.0), shield/hull, speed, fuel and
+health only come from OCR of the HUD. The telemetry schema files and CIG's licence are in
+`src/Irregulars.Core/Telemetry/Live/proto/`. Irregulars Toolkit is an unofficial fan tool, not
+affiliated with Cloud Imperium Games, and must stay free to use under that licence.
+
+## MAYDAY
+
+The MAYDAY page watches your health, hull, shields and fuel (rules and thresholds are editable)
+and pops a prompt over the game when one trips, filled in from telemetry: type, location,
+jurisdiction, ship, seat, condition, activity, tracked contract, shard. **Nothing is sent until you
+press Send.** There's also a manual MAYDAY button.
+
+Delivery is a Discord webhook into the Irregulars MAYDAY channel, posting an embed in the same
+layout as the SCORG bot's beacon (type, colour, caller, location, relative timestamp). A Discord
+admin creates the webhook (*Channel settings › Integrations › Webhooks*) and you paste the URL
+on the MAYDAY page. Optionally the matching SCORG command (`/mayday type:… location:… message:…`)
+is copied to your clipboard, so pasting it in Discord also fires a real SCORG beacon.
+
+Why not post straight to SCORG? SCORG has no public API or webhook for beacons, and Discord
+doesn't let webhooks or other bots run slash commands. If SCORG's developer adds a token-based
+beacon endpoint, `DiscordMaydaySender` is the one place to add it.
 
 ## Project layout
 

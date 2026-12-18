@@ -23,6 +23,23 @@
                 </WrapPanel>
             </Border>
 
+            <!-- From the game's live telemetry (5.0) -->
+            <Border Style="{StaticResource Panel}" Visibility="{Binding LiveActive, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <WrapPanel>
+                        <c:Readout Label="Jurisdiction" Value="{Binding Jurisdiction}" Size="Normal"/>
+                        <c:Readout Label="CrimeStat" Value="{Binding CrimeStat}" Tone="{Binding CrimeTone}"/>
+                        <c:Readout Label="Wallet" Value="{Binding Wallet}" Unit="aUEC"/>
+                        <c:Readout Label="Activity" Value="{Binding Activity}" Size="Normal"/>
+                    </WrapPanel>
+                    <StackPanel Visibility="{Binding TrackedContract, Converter={StaticResource NotNullVis}}" Margin="0,6,0,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Tracked contract"/>
+                        <TextBlock Text="{Binding TrackedContract}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding TrackedObjective}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*"/>

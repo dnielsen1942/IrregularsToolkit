@@ -60,6 +60,12 @@ public static class EventTypes
     public const string QuantumArrived = "QuantumArrived";
     public const string ActorDeath = "ActorDeath";
     public const string PlayerDied = "PlayerDied";
+    public const string PlayerDowned = "PlayerDowned";
+    public const string PlayerRespawned = "PlayerRespawned";
+    public const string SeatEntered = "SeatEntered";
+    public const string SeatLeft = "SeatLeft";
+    public const string TelemetryServiceReady = "TelemetryServiceReady";
+    public const string MaydaySent = "MaydaySent";
     public const string ContractAccepted = "ContractAccepted";
     public const string ContractCompleted = "ContractCompleted";
     public const string ContractFailed = "ContractFailed";

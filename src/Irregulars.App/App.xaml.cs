@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Irregulars.App.Modules;
@@ -8,12 +10,14 @@ using Irregulars.Core.Cargo;
 using Irregulars.Core.Events;
 using Irregulars.Core.External;
 using Irregulars.Core.Infrastructure;
+using Irregulars.Core.Mayday;
 using Irregulars.Core.Mining;
 using Irregulars.Core.Missions;
 using Irregulars.Core.Settings;
 using Irregulars.Core.State;
 using Irregulars.Core.Storage;
 using Irregulars.Core.Telemetry;
+using Irregulars.Core.Telemetry.Live;
 using Irregulars.Core.Trading;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,11 +57,21 @@ public partial class App : Application
         _services.GetRequiredService<JournalRecorder>();
         _services.GetRequiredService<ActiveShip>();
 
+        // Live telemetry (5.0) feeds the game state; Game.log fills in what it doesn't cover.
+        var live = _services.GetRequiredService<GameTelemetryClient>();
+        var state = _services.GetRequiredService<GameState>();
+        live.Updated += state.ApplyLive;
+        _services.GetRequiredService<MaydayService>();
+
         var window = new MainWindow { DataContext = _services.GetRequiredService<MainViewModel>() };
         MainWindow = window;
         window.Show();
 
-        _services.GetRequiredService<GameLogSource>().Start();
+        var log = _services.GetRequiredService<GameLogSource>();
+        log.StatusChanged += () => live.SetGameFolder(Path.GetDirectoryName(log.LogPath));
+        log.Start();
+        live.SetGameFolder(Path.GetDirectoryName(log.LogPath));
+        live.Start();
         _services.GetRequiredService<ClipboardWatcher>().Start();
         _services.GetRequiredService<OcrScheduler>().Start();
         _ = LoadExternalDataAsync();
@@ -85,6 +99,10 @@ public partial class App : Application
         s.AddSingleton<CargoGridLibrary>();
         s.AddSingleton<SignatureClassifier>();
         s.AddSingleton<MiningData>();
+        s.AddSingleton<GameTelemetryClient>();
+        s.AddSingleton<MaydayMonitor>();
+        s.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
+        s.AddSingleton<DiscordMaydaySender>();
 
         s.AddSingleton<ThemeManager>();
         s.AddSingleton<HotkeyService>();
@@ -92,6 +110,7 @@ public partial class App : Application
         s.AddSingleton<OcrScheduler>();
         s.AddSingleton<ClipboardWatcher>();
         s.AddSingleton<RsiProfileService>();
+        s.AddSingleton<MaydayService>();
         s.AddSingleton<ModuleRegistry>();
         s.AddSingleton<MainViewModel>();
         return s;

@@ -42,6 +42,15 @@
       "summary": "Game closed"
     },
 
+    {
+      "id": "telemetry.service",
+      "type": "TelemetryServiceReady",
+      "category": "System",
+      "contains": "127.0.0.1:",
+      "pattern": "(?:GameTelemetryService\\]|Local services server is running on) ?:? ?127\\.0\\.0\\.1:(?<port>\\d+)",
+      "summary": "Game telemetry service on port {port}"
+    },
+
     // ---------- Location / travel ----------
     {
       "id": "location.inventory",

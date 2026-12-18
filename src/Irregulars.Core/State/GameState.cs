@@ -2,6 +2,7 @@ using System.Globalization;
 using Irregulars.Core.Events;
 using Irregulars.Core.Settings;
 using Irregulars.Core.Telemetry;
+using Irregulars.Core.Telemetry.Live;
 
 namespace Irregulars.Core.State;
 
@@ -77,7 +78,16 @@ public sealed class GameState
     public DateTimeOffset? LastQuantumArrival { get; private set; }
 
     public string? LocationCode { get; private set; }
-    public string LocationDisplay => LocationCode is null ? "Unknown" : _locations.Display(LocationCode);
+    public string LocationDisplay => LiveLocation is { Hierarchy.Count: > 0 } l ? l.Display
+        : LocationCode is null ? "Unknown" : _locations.Display(LocationCode);
+
+    // ---- From the game's live telemetry (5.0). These win over Game.log while telemetry is live. ----
+    public bool LiveActive { get; private set; }
+    public LiveLocation? LiveLocation { get; private set; }
+    public int CrimeStat { get; private set; }
+    public long? Balance { get; private set; }
+    public string? ActivityMode { get; private set; }
+    public LiveContract? TrackedContract { get; private set; }
     public DateTimeOffset? LocationTime { get; private set; }
     public (double X, double Y, double Z)? Coordinates { get; private set; }
     public DateTimeOffset? CoordinatesTime { get; private set; }
@@ -114,6 +124,104 @@ public sealed class GameState
         Changed?.Invoke(StateArea.Vehicle);
     }
 
+    /// <summary>
+    /// Applies a live telemetry snapshot. Location, ship, seat, handle and shard come from here
+    /// whenever the game provides them; Game.log fills in only what telemetry doesn't cover.
+    /// </summary>
+    public void ApplyLive(LiveSnapshot s)
+    {
+        var wasLive = LiveActive;
+        LiveActive = s.IsLive && s.Player is not null;
+        var session = wasLive != LiveActive;
+        var location = false;
+        var vehicle = false;
+
+        if (!LiveActive)
+        {
+            if (session) Changed?.Invoke(StateArea.Session);
+            return;
+        }
+
+        var p = s.Player!;
+        if (p.Handle is { } h && h != Handle) { Handle = h; session = true; }
+        if (s.Game is { } g && (g.ShardName ?? g.ShardId) is { } shard && shard != Shard) { Shard = shard; session = true; }
+        if (!GameRunning) { GameRunning = true; SessionStart ??= DateTimeOffset.Now; SessionEnd = null; session = true; }
+        if (p.CrimeStat != CrimeStat) { CrimeStat = p.CrimeStat; session = true; }
+        if (p.Balance != Balance) { Balance = p.Balance; session = true; }
+        if (!Equals(p.TrackedContract, TrackedContract)) { TrackedContract = p.TrackedContract; session = true; }
+
+        if (p.Location is { Hierarchy.Count: > 0 } loc && loc.Full != LiveLocation?.Full)
+        {
+            LiveLocation = loc;
+            LocationTime = DateTimeOffset.Now;
+            lock (_gate)
+            {
+                _locations_history.Add((DateTimeOffset.Now, loc.Display));
+                if (_locations_history.Count > 50) _locations_history.RemoveAt(0);
+            }
+            location = true;
+        }
+        else if (p.Location is not null && loc_JurisdictionChanged(p.Location)) location = true;
+
+        var qt = s.Ship?.Quantum is { State: "Aligning" or "Traveling", Destination: { } d } ? d : null;
+        if (qt != QuantumTarget) { QuantumTarget = qt; location = true; }
+
+        if (p.OperatorMode != ActivityMode) { ActivityMode = p.OperatorMode; vehicle = true; }
+
+        if (s.Ship is { } ship)
+        {
+            var cls = ship.ClassName.Length > 0 ? ship.ClassName : ship.Name;
+            if (Vehicle is null || Vehicle.ClassName != cls)
+            {
+                Vehicle = new VehicleState { ClassName = cls, Since = DateTimeOffset.Now };
+                vehicle = true;
+            }
+            if (ship.HullPct is { } hull)
+            {
+                var level = hull <= 0 ? 2 : Vehicle.DestroyLevel >= 1 && hull < 100 ? Vehicle.DestroyLevel : 0;
+                if (level != Vehicle.DestroyLevel) { Vehicle.DestroyLevel = level; vehicle = true; }
+            }
+        }
+        else if (p.Locomotion != "Seated" && Vehicle is not null)
+        {
+            Vehicle = null;
+            vehicle = true;
+        }
+
+        var seat = SeatFromLive(p, s.Ship is not null);
+        if (seat is { } st && st != Seat) { Seat = st; vehicle = true; }
+
+        if (session) Changed?.Invoke(StateArea.Session);
+        if (location) Changed?.Invoke(StateArea.Location);
+        if (vehicle) Changed?.Invoke(StateArea.Vehicle);
+    }
+
+    private bool loc_JurisdictionChanged(LiveLocation l)
+    {
+        if (LiveLocation is null || (LiveLocation.Jurisdiction == l.Jurisdiction && LiveLocation.ArmisticeZone == l.ArmisticeZone)) return false;
+        LiveLocation = l;
+        return true;
+    }
+
+    private SeatRole? SeatFromLive(PlayerVitals p, bool atControls)
+    {
+        if (p.Locomotion != "Seated") return SeatRole.None;
+        return p.OperatorMode switch
+        {
+            "Mining" => SeatRole.Mining,
+            "Salvage" => SeatRole.Salvage,
+            "Turret" => SeatRole.Turret,
+            _ => p.CrewRole switch
+            {
+                "Pilot" => SeatRole.Pilot,
+                "Gunner" => SeatRole.Turret,
+                // Crew/passenger seats: keep a seat the player picked by hand for this ship.
+                _ => Vehicle is not null && _settings.Current.SeatOverrides.TryGetValue(Vehicle.BaseClass, out var o) &&
+                     Enum.TryParse<SeatRole>(o, out var r) ? r : atControls ? SeatRole.Copilot : SeatRole.Passenger
+            }
+        };
+    }
+
     public void Apply(TelemetryEvent e)
     {
         switch (e.Type)
@@ -146,6 +254,9 @@ public sealed class GameState
                 Changed?.Invoke(StateArea.Vehicle);
                 break;
 
+            case EventTypes.LocationChanged when LiveActive && LiveLocation is not null:
+                break;
+
             case EventTypes.LocationChanged:
                 var loc = e.Get("location");
                 if (loc.Length > 0 && !string.Equals(loc, LocationCode, StringComparison.OrdinalIgnoreCase))
@@ -172,6 +283,9 @@ public sealed class GameState
                 }
                 break;
 
+            case EventTypes.VehicleEntered or EventTypes.VehicleActive or EventTypes.VehicleExited when LiveActive:
+                break;
+
             case EventTypes.VehicleEntered:
                 EnterVehicle(e);
                 break;
@@ -180,6 +294,9 @@ public sealed class GameState
                 // Navigation lines name the ship we're flying; only act when it's a new one.
                 if (Vehicle is null || Vehicle.EntityId != e.Get("vehicleId"))
                     EnterVehicle(e);
+                break;
+
+            case EventTypes.QuantumTargetSelected or EventTypes.QuantumArrived when LiveActive:
                 break;
 
             case EventTypes.QuantumTargetSelected:

@@ -77,6 +77,15 @@ public sealed partial class PersonalViewModel : FeatureViewModel
     [ObservableProperty] private string _hullTone = "good";
     [ObservableProperty] private int _activeContracts;
 
+    [ObservableProperty] private bool _liveActive;
+    [ObservableProperty] private string _jurisdiction = "—";
+    [ObservableProperty] private int _crimeStat;
+    [ObservableProperty] private string _crimeTone = "good";
+    [ObservableProperty] private string _wallet = "—";
+    [ObservableProperty] private string _activity = "—";
+    [ObservableProperty] private string? _trackedContract;
+    [ObservableProperty] private string? _trackedObjective;
+
     public ObservableCollection<SpecLine> Specs { get; } = new();
     public ObservableCollection<HistoryLine> History { get; } = new();
     public ObservableCollection<string> ContractTitles { get; } = new();
@@ -108,6 +117,26 @@ public sealed partial class PersonalViewModel : FeatureViewModel
             : null;
         Kills = _state.Kills;
         Deaths = _state.Deaths;
+
+        LiveActive = _state.LiveActive;
+        if (_state.LiveLocation is { } live)
+            Jurisdiction = (live.Jurisdiction ?? "None") + (live.ArmisticeZone ? " · Armistice" : "");
+        CrimeStat = _state.CrimeStat;
+        CrimeTone = _state.CrimeStat == 0 ? "good" : _state.CrimeStat < 3 ? "warn" : "bad";
+        Wallet = _state.Balance is { } b ? b.ToString("N0") : "—";
+        Activity = _state.ActivityMode ?? "—";
+        if (_state.TrackedContract is { } k)
+        {
+            TrackedContract = k.Title + (k.Giver.Length > 0 ? $"  ·  {k.Giver}" : "");
+            TrackedObjective = (k.CurrentObjective ?? "") +
+                (k.ObjectivesTotal > 0 ? $"  ({k.ObjectivesCompleted}/{k.ObjectivesTotal})" : "") +
+                (k.EndsAt is { } end ? $"  ·  ends {end.LocalDateTime:HH:mm}" : "");
+        }
+        else
+        {
+            TrackedContract = null;
+            TrackedObjective = null;
+        }
 
         var v = _state.Vehicle;
         InShip = v is not null;

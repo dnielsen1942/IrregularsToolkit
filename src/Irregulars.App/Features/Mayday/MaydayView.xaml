@@ -1,0 +1,156 @@
+<UserControl x:Class="Irregulars.App.Features.Mayday.MaydayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Mayday"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:MaydayViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,12">
+                <Border Style="{StaticResource Chip}" Margin="12,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right">
+                    <TextBlock Text="{Binding LiveStatus}" FontSize="{DynamicResource Font.Size.Small}"
+                               Foreground="{Binding LiveTone, Converter={StaticResource ToneBrush}}"/>
+                </Border>
+                <TextBlock Style="{StaticResource Heading}" Text="MAYDAY"/>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Manual send -->
+                <Border Style="{StaticResource PanelAccent}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Send manually"/>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
+                                   Text="Opens the MAYDAY form filled in from the game. You can edit everything before pressing Send."/>
+                        <Button Style="{StaticResource AccentButton}" Background="{DynamicResource Brush.Bad}" Padding="18,10"
+                                HorizontalAlignment="Left" Content="MAYDAY…" FontWeight="Bold"
+                                Command="{Binding SendManualCommand}"/>
+                        <ItemsControl ItemsSource="{Binding Types}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource GhostButton}" Margin="0,0,6,6" Content="{Binding Display}"
+                                            ToolTip="{Binding Description}"
+                                            Command="{Binding DataContext.SendManualCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding Cooldown}"
+                                   Visibility="{Binding Cooldown, Converter={StaticResource NullVis}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Live values the rules watch -->
+                <Border Grid.Column="1" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Where you are"/>
+                        <TextBlock Text="{Binding Location}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <TextBlock Style="{StaticResource Label}" Text="What the rules see right now"/>
+                        <ItemsControl ItemsSource="{Binding LiveLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,1">
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"
+                                                   Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Rules -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Reset to defaults"
+                                Command="{Binding ResetRulesCommand}"/>
+                        <CheckBox DockPanel.Dock="Right" Margin="0,0,16,0" Content="Prompt automatically"
+                                  IsChecked="{Binding AutoPrompt}" VerticalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Label}" Text="When to offer a MAYDAY" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                               Text="When a rule trips, a prompt pops up over the game with everything filled in. It only sends if you press Send. Each rule waits until its condition clears before it can prompt again."/>
+                    <ItemsControl ItemsSource="{Binding Rules}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="170"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                Visibility="{Binding HasThreshold, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Style="{StaticResource Dim}" Text="{Binding Comparison}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox Width="48" Style="{StaticResource MonoBox}" Text="{Binding Threshold, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBlock Style="{StaticResource Dim}" Text="{Binding Unit}" VerticalAlignment="Center" Margin="4,0,10,0"/>
+                                        <TextBlock Style="{StaticResource Dim}" Text="for" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox Width="36" Style="{StaticResource MonoBox}" Text="{Binding Sustain, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBlock Style="{StaticResource Dim}" Text="s" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Dim}" Text="when it happens" VerticalAlignment="Center"
+                                               Visibility="{Binding HasThreshold, Converter={StaticResource NotBoolVis}}"/>
+                                    <ComboBox Grid.Column="3" ItemsSource="{Binding DataContext.Types, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedItem="{Binding Type}" DisplayMemberPath="Display" Margin="0,0,10,0"/>
+                                    <TextBlock Grid.Column="4" Style="{StaticResource Note}" Text="{Binding Source}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Delivery -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Delivery: Irregulars MAYDAY channel"/>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                               Text="Paste the MAYDAY channel's webhook URL (a Discord admin creates it: Channel settings › Integrations › Webhooks › New webhook › Copy URL). Posts use the SCORG bot's beacon layout: type, location, caller and timestamps."/>
+                    <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="Check webhook" Margin="6,0,0,0" Command="{Binding CheckWebhookCommand}"
+                                ToolTip="Reads the webhook's name only. Posts nothing."/>
+                        <TextBox Style="{StaticResource MonoBox}" Text="{Binding WebhookUrl, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding WebhookCheck}"
+                               Visibility="{Binding WebhookCheck, Converter={StaticResource NullVis}}"/>
+
+                    <WrapPanel Margin="0,8,0,0">
+                        <StackPanel Margin="0,0,24,8">
+                            <TextBlock Style="{StaticResource Label}" Text="Ping"/>
+                            <ComboBox Width="140" ItemsSource="{Binding PingModes}" SelectedItem="{Binding PingMode}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,24,8">
+                            <TextBlock Style="{StaticResource Label}" Text="Role ID (for role ping)"/>
+                            <TextBox Width="190" Style="{StaticResource MonoBox}" Text="{Binding PingRoleId, UpdateSourceTrigger=LostFocus}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,24,8">
+                            <TextBlock Style="{StaticResource Label}" Text="Cooldown (min)"/>
+                            <TextBox Width="60" Style="{StaticResource MonoBox}" Text="{Binding CooldownMinutes, UpdateSourceTrigger=LostFocus}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,24,8">
+                            <TextBlock Style="{StaticResource Label}" Text="Snooze after dismiss (min)"/>
+                            <TextBox Width="60" Style="{StaticResource MonoBox}" Text="{Binding SnoozeMinutes, UpdateSourceTrigger=LostFocus}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <CheckBox Content="After sending, copy a SCORG /mayday command so you can also fire a SCORG site beacon" IsChecked="{Binding CopyScorg}" Margin="0,4,0,4"/>
+                    <CheckBox Content="Play a sound when a prompt appears" IsChecked="{Binding PromptSound}"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

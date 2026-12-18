@@ -34,6 +34,10 @@ public sealed class AppSettings
 
     public bool FetchRsiProfile { get; set; } = true;
 
+    public LiveTelemetrySettings LiveTelemetry { get; set; } = new();
+
+    public MaydaySettings Mayday { get; set; } = new();
+
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 800;
     public string? LastModule { get; set; }
@@ -83,4 +87,86 @@ public sealed class OcrRegion
     public string Hotkey { get; set; } = "";
 
     public bool Enabled { get; set; } = true;
+}
+
+/// <summary>The game's own local telemetry service (gRPC on 127.0.0.1).</summary>
+public sealed class LiveTelemetrySettings
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>0 = use the port Game.log announces (default 2942).</summary>
+    public int Port { get; set; }
+
+    /// <summary>5.0 "Game Telemetry Passphrase" from the game's options, if you set one.</summary>
+    public string Passphrase { get; set; } = "";
+}
+public sealed class MaydaySettings
+{
+    /// <summary>Watch the rules and offer a MAYDAY prompt when one trips. Sending always needs your OK.</summary>
+    public bool AutoPrompt { get; set; } = true;
+
+    /// <summary>Discord webhook for the org's MAYDAY channel (Server Settings > Integrations > Webhooks).</summary>
+    public string WebhookUrl { get; set; } = "";
+
+    /// <summary>everyone / role / none, same choices as the SCORG bot.</summary>
+    public string PingMode { get; set; } = "everyone";
+    public string PingRoleId { get; set; } = "";
+
+    /// <summary>Also copy a ready /mayday command for the SCORG bot so you can fire a SCORG beacon too.</summary>
+    public bool CopyScorgCommand { get; set; } = true;
+
+    /// <summary>Minutes between sent MAYDAYs (SCORG uses 10).</summary>
+    public int CooldownMinutes { get; set; } = 10;
+
+    /// <summary>After you dismiss a prompt, don't prompt again for this long.</summary>
+    public int SnoozeMinutes { get; set; } = 3;
+
+    public bool PromptSound { get; set; } = true;
+
+    public List<MaydayRule> Rules { get; set; } = MaydayRule.Defaults();
+}
+
+public enum MaydayMetric
+{
+    PlayerHealth,     // % (telemetry)
+    PlayerDowned,     // event (telemetry)
+    Oxygen,           // % (telemetry)
+    ShipHull,         // % (telemetry, 5.0)
+    ShieldsAverage,   // % (telemetry, 5.0)
+    ShieldFaceLowest, // % (telemetry, 5.0)
+    HydrogenFuel,     // % (telemetry), only while not landed
+    QuantumFuel,      // % (telemetry)
+    ShipDisabled,     // event (Game.log soft death of your ship)
+    CrimeStat         // level (telemetry, 5.0)
+}
+
+public sealed class MaydayRule
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public bool Enabled { get; set; } = true;
+    public MaydayMetric Metric { get; set; }
+
+    /// <summary>Trips when the value is at or below this (at or above for CrimeStat). Ignored for events.</summary>
+    public double Threshold { get; set; }
+
+    /// <summary>The condition has to hold this long, to skip momentary dips.</summary>
+    public double SustainSeconds { get; set; } = 2;
+
+    /// <summary>SCORG beacon type: combat, stranded, medical, cargo, general.</summary>
+    public string BeaconType { get; set; } = "general";
+
+    public static bool IsEvent(MaydayMetric m) => m is MaydayMetric.PlayerDowned or MaydayMetric.ShipDisabled;
+    public static bool IsAbove(MaydayMetric m) => m is MaydayMetric.CrimeStat;
+
+    public static List<MaydayRule> Defaults() => new()
+    {
+        new() { Metric = MaydayMetric.PlayerDowned, BeaconType = "medical" },
+        new() { Metric = MaydayMetric.PlayerHealth, Threshold = 25, BeaconType = "medical" },
+        new() { Metric = MaydayMetric.ShipHull, Threshold = 30, BeaconType = "combat" },
+        new() { Metric = MaydayMetric.ShipDisabled, BeaconType = "combat" },
+        new() { Metric = MaydayMetric.ShieldFaceLowest, Threshold = 5, BeaconType = "combat", Enabled = false },
+        new() { Metric = MaydayMetric.HydrogenFuel, Threshold = 8, SustainSeconds = 5, BeaconType = "stranded" },
+        new() { Metric = MaydayMetric.QuantumFuel, Threshold = 3, SustainSeconds = 5, BeaconType = "stranded", Enabled = false },
+        new() { Metric = MaydayMetric.Oxygen, Threshold = 20, BeaconType = "medical" }
+    };
 }

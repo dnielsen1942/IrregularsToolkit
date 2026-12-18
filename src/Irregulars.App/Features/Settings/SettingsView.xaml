@@ -68,6 +68,12 @@
         </TabItem>
 
         <!-- ================= Features ================= -->
+        <TabItem Header="Live telemetry">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <local:LiveTelemetryPanel/>
+            </ScrollViewer>
+        </TabItem>
+
         <TabItem Header="Features">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <Border Style="{StaticResource Panel}" Margin="0,0,8,10">

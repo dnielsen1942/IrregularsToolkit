@@ -37,9 +37,26 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
+                    <Border Style="{StaticResource PanelAccent}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Ship status"/>
+                            <TextBlock Style="{StaticResource Note}" Text="{Binding LiveSource}" Margin="0,0,0,6"/>
+                            <ItemsControl ItemsSource="{Binding Telemetry}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:LiveValue}">
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock Text="{Binding Name}" Width="140" Style="{StaticResource Dim}"/>
+                                            <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"
+                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Label}" Text="Live HUD values (OCR)"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Screen-read HUD values (OCR fallback)"/>
                             <ItemsControl ItemsSource="{Binding Live}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type local:LiveValue}">
@@ -53,7 +70,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock Style="{StaticResource Note}" Visibility="{Binding Live.Count, Converter={StaticResource NullVis}}"
-                                       Text="Star Citizen doesn't write shields, hull, speed or fuel levels to its log. To track them live, open Settings → Screen reading, draw a box around the HUD value, and give it a purpose starting with 'flight.' (e.g. flight.shield, flight.hull, flight.speed)."/>
+                                       Text="Hull, shields, fuel and speed come from the game's live telemetry (Settings › Live telemetry). Screen reading is only needed for HUD values telemetry doesn't cover: draw a region in Settings › Screen reading with a purpose starting with 'flight.'. Regions for values telemetry already provides are ignored while it's live."/>
                         </StackPanel>
                     </Border>
 

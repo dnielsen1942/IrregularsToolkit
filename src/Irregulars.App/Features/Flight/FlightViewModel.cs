@@ -7,6 +7,7 @@ using Irregulars.Core.Events;
 using Irregulars.Core.Infrastructure;
 using Irregulars.Core.State;
 using Irregulars.Core.Telemetry;
+using Irregulars.Core.Telemetry.Live;
 
 namespace Irregulars.App.Features.Flight;
 
@@ -41,12 +42,25 @@ public sealed partial class FlightViewModel : FeatureViewModel
     private readonly GameState _state;
     private readonly ActiveShip _ship;
     private readonly DataFiles _data;
+    private readonly GameTelemetryClient _live;
+    private DateTimeOffset _lastLive;
 
-    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus)
+    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus, GameTelemetryClient live)
     {
         _state = state;
         _ship = ship;
         _data = data;
+        _live = live;
+
+        Action<LiveSnapshot> onLive = snap =>
+        {
+            // ~4 UI updates a second is plenty for readouts.
+            if (DateTimeOffset.Now - _lastLive < TimeSpan.FromMilliseconds(250)) return;
+            _lastLive = DateTimeOffset.Now;
+            OnUi(() => ApplyLive(snap));
+        };
+        live.Updated += onLive;
+        OnCleanup(() => live.Updated -= onLive);
 
         var refresh = Debounced(Refresh);
         Action<StateArea> onState = a => { if (a is StateArea.Vehicle or StateArea.Combat) refresh(); };
@@ -65,6 +79,7 @@ public sealed partial class FlightViewModel : FeatureViewModel
 
         LoadReference();
         Refresh();
+        ApplyLive(live.Current);
     }
 
     [ObservableProperty] private bool _inShip;
@@ -119,11 +134,86 @@ public sealed partial class FlightViewModel : FeatureViewModel
                 $"Hit by {Names.Clean(d.Attacker)} ({d.DamageType})", "warn"));
     }
 
+    [ObservableProperty] private bool _hasLive;
+    [ObservableProperty] private string _liveSource = "";
+
+    /// <summary>Values the game's telemetry provides; these replace OCR regions for the same thing.</summary>
+    public ObservableCollection<LiveValue> Telemetry { get; } = new();
+
+    private void ApplyLive(LiveSnapshot snap)
+    {
+        var ship = snap.IsLive ? snap.Ship : null;
+        HasLive = ship is not null;
+        LiveSource = snap.Status switch
+        {
+            LiveStatus.Live when ship is null => "Live telemetry: not at a ship's controls",
+            LiveStatus.Live => "Live telemetry",
+            LiveStatus.Unauthorized => "Live telemetry needs the passphrase (Settings › Live telemetry)",
+            _ => "Live telemetry not connected; using screen reading if set up"
+        };
+        if (ship is null) { Telemetry.Clear(); return; }
+
+        var rows = new List<(string Key, string Name, string Text, string Tone)>();
+        string Tone(double? pct) => pct is null ? "" : pct <= 25 ? "bad" : pct <= 50 ? "warn" : "good";
+
+        if (ship.HullPct is { } hull) rows.Add(("hull", "Hull", $"{hull:0}%", Tone(hull)));
+        if (ship.ShieldFaces.Count > 0)
+            foreach (var (face, pct) in ship.ShieldFaces) rows.Add(($"shield.{face}", $"Shield {face.ToLowerInvariant()}", $"{pct:0}%", Tone(pct)));
+        else if (ship.ShieldPct is { } sh) rows.Add(("shield", "Shields", $"{sh:0}%", Tone(sh)));
+        if (ship.HydrogenPct is { } h2) rows.Add(("fuel.h2", "Hydrogen", $"{h2:0}%", Tone(h2)));
+        if (ship.QuantumFuelPct is { } qf) rows.Add(("fuel.qt", "Quantum fuel", $"{qf:0}%", Tone(qf)));
+        rows.Add(("speed", "Speed", $"{ship.SpeedMs:N0} m/s", ""));
+        if (ship.Altitude is { } alt) rows.Add(("alt", "Altitude", $"{alt:N0} m", ""));
+        if (!ship.IsLanded && ship.RadarAltitude is > 0 and < 5000) rows.Add(("ralt", "Above ground", $"{ship.RadarAltitude:N0} m", ship.RadarAltitude < 50 ? "warn" : ""));
+        rows.Add(("hdg", "Heading", $"{ship.Heading:000}°", ""));
+        if (ship.MasterMode is { } mm) rows.Add(("mode", "Master mode", mm + (ship.Spooled ? "" : " (spooling)"), mm == "Scm" ? "warn" : ""));
+        if (ship.Gear is { } gear) rows.Add(("gear", "Landing gear", gear.Replace("Deployment", "").ToLowerInvariant(), ""));
+        if (ship.Quantum is { State: not ("Off" or "Idle") } q)
+            rows.Add(("qt", "Quantum", q.State + (q.Destination is { } d ? $" → {d}" : "") +
+                (q.EtaSeconds is { } eta ? $" · {TimeSpan.FromSeconds(eta):m\\:ss}" : "") +
+                (q.State == "Aligning" ? $" · spool {q.SpoolPct:0}%" : ""), "info"));
+        var warnings = ship.Annunciators.Where(a => a.Value is Warning.Major or Warning.Minor).ToList();
+        rows.Add(("warn", "Warnings", warnings.Count == 0 ? "none" : string.Join(", ", warnings.Select(w => w.Key + (w.Value == Warning.Major ? "!" : ""))),
+            warnings.Any(w => w.Value == Warning.Major) ? "bad" : warnings.Count > 0 ? "warn" : "good"));
+        var off = ship.Power.Where(p => !p.Value).Select(p => p.Key).ToList();
+        if (off.Count > 0) rows.Add(("power", "Powered off", string.Join(", ", off), "warn"));
+
+        // Update in place so the list doesn't flicker.
+        var time = DateTime.Now.ToString("HH:mm:ss");
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var (key, name, text, tone) = rows[i];
+            var item = i < Telemetry.Count && Telemetry[i].Purpose == key ? Telemetry[i] : null;
+            if (item is null)
+            {
+                item = new LiveValue { Purpose = key };
+                if (i < Telemetry.Count) Telemetry[i] = item; else Telemetry.Add(item);
+            }
+            item.Name = name;
+            item.Text = text;
+            item.Tone = tone;
+            item.Time = time;
+        }
+        while (Telemetry.Count > rows.Count) Telemetry.RemoveAt(Telemetry.Count - 1);
+
+        if (ship.HullPct is { } h)
+            (Status, StatusTone) = h <= 0 ? ("VEHICLE DESTROYED", "bad")
+                : h <= 25 ? ($"HULL CRITICAL {h:0}%", "bad")
+                : h <= 60 ? ($"Hull damaged {h:0}%", "warn")
+                : ("Systems nominal", "good");
+    }
+
+    /// <summary>True when telemetry already provides what this OCR region reads.</summary>
+    private bool CoveredByTelemetry(string purpose) =>
+        HasLive && (purpose.Contains("shield") || purpose.Contains("hull") || purpose.Contains("health") ||
+                    purpose.Contains("fuel") || purpose.Contains("speed") || purpose.Contains("quantum"));
+
     private static readonly Regex Number = new(@"-?\d+(?:[.,]\d+)?", RegexOptions.Compiled);
 
     private void OnOcr(TelemetryEvent e)
     {
         var purpose = e.Get("purpose");
+        if (CoveredByTelemetry(purpose)) return; // telemetry wins over screen reading
         var item = Live.FirstOrDefault(l => l.Purpose == purpose);
         if (item is null)
         {
