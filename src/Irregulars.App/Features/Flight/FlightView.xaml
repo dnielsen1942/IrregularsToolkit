@@ -1,0 +1,120 @@
+<UserControl x:Class="Irregulars.App.Features.Flight.FlightView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Flight"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:FlightViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
+            <TextBlock Style="{StaticResource Heading}" Text="Flight" Margin="0,0,0,12"/>
+
+            <Border Style="{StaticResource Panel}" Visibility="{Binding InShip, Converter={StaticResource NotBoolVis}}">
+                <TextBlock Style="{StaticResource Note}"
+                           Text="Not at the controls of a ship. Ship readouts appear here when the game log shows you taking the pilot seat."/>
+            </Border>
+
+            <StackPanel Visibility="{Binding InShip, Converter={StaticResource BoolVis}}">
+                <Border Style="{StaticResource PanelAccent}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding ShipName}"/>
+                        <TextBlock Text="{Binding Status}" Foreground="{Binding StatusTone, Converter={StaticResource ToneBrush}}"
+                                   FontWeight="SemiBold" Margin="0,4,0,8"/>
+                        <WrapPanel>
+                            <c:Readout Label="Quantum fuel" Value="{Binding QuantumFuel}" Size="Normal"/>
+                            <c:Readout Label="Hydrogen fuel" Value="{Binding HydrogenFuel}" Size="Normal"/>
+                            <c:Readout Label="Landing pad" Value="{Binding Pad}" Size="Normal"/>
+                            <c:Readout Label="Dimensions" Value="{Binding Size}" Size="Normal"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Live HUD values (OCR)"/>
+                            <ItemsControl ItemsSource="{Binding Live}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:LiveValue}">
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Time}" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" Width="140" Style="{StaticResource Dim}"/>
+                                            <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"
+                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Note}" Visibility="{Binding Live.Count, Converter={StaticResource NullVis}}"
+                                       Text="Star Citizen doesn't write shields, hull, speed or fuel levels to its log. To track them live, open Settings → Screen reading, draw a box around the HUD value, and give it a purpose starting with 'flight.' (e.g. flight.shield, flight.hull, flight.speed)."/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Damage taken"/>
+                            <ItemsControl ItemsSource="{Binding Damage}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Brush.TextDim}" Text="{Binding Time}" Width="72"/>
+                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Note}" Text="No damage logged this session."
+                                       Visibility="{Binding Damage.Count, Converter={StaticResource NullVis}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}" Visibility="{Binding Specs.Count, Converter={StaticResource NotNullVis}}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Ship performance (Star Citizen Wiki)"/>
+                            <ItemsControl ItemsSource="{Binding Specs}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,1">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"/>
+                                            <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}" Margin="0,0,8,0"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Checklists"/>
+                        <ItemsControl ItemsSource="{Binding Reference}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:RefSection}">
+                                    <StackPanel Margin="0,0,0,10">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Note}" Text="Edit these in flight_reference.json (Settings → Data files)."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

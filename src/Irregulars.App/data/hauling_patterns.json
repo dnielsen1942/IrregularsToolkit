@@ -1,0 +1,13 @@
+{
+  // Regexes applied to contract objective text to extract cargo lines for the Hauling planner.
+  // deliver groups: commodity, delivered, total, destination
+  // pickup groups:  commodity, origin, total (optional)
+  "deliver": [
+    "Deliver\\s+(?<delivered>\\d+)\\s*/\\s*(?<total>\\d+)\\s*SCU\\s+of\\s+(?<commodity>.+?)\\s+to\\s+(?<destination>.+?)\\s*$",
+    "Deliver\\s+(?<total>\\d+)\\s*SCU\\s+of\\s+(?<commodity>.+?)\\s+to\\s+(?<destination>.+?)\\s*$",
+    "Drop\\s*off\\s+(?<commodity>.+?)\\s+(?:at|to)\\s+(?<destination>.+?)\\s*$"
+  ],
+  "pickup": [
+    "(?:Collect|Pick\\s*up|Retrieve)\\s+(?:(?<total>\\d+)\\s*SCU\\s+of\\s+)?(?<commodity>.+?)\\s+(?:from|at)\\s+(?<origin>.+?)\\s*$"
+  ]
+}

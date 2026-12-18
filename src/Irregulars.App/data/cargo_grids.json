@@ -1,0 +1,35 @@
+{
+  // Cargo grid layouts in SCU cells: width = across the ship, length = from the loading
+  // door inward (row 0 is at the door), height = stack layers.
+  // These are APPROXIMATIONS so the planner has something sensible to work with; correct them
+  // from in-game measurements and set "approximate": false. Ships not listed get a generic
+  // box layout sized from their UEX cargo capacity.
+  "ships": [
+    { "ship": "Avenger Titan", "approximate": true,
+      "grids": [ { "name": "Hold", "width": 2, "length": 2, "height": 2, "maxBox": 2 } ] },
+    { "ship": "Nomad", "approximate": true,
+      "grids": [ { "name": "Rear bed", "width": 2, "length": 6, "height": 2, "maxBox": 16 } ] },
+    { "ship": "Cutlass Black", "approximate": true,
+      "grids": [ { "name": "Main hold", "width": 2, "length": 10, "height": 2, "maxBox": 16 },
+                 { "name": "Front", "width": 2, "length": 3, "height": 1, "maxBox": 4 } ] },
+    { "ship": "C1 Spirit", "approximate": true,
+      "grids": [ { "name": "Hold", "width": 4, "length": 8, "height": 2, "maxBox": 32 } ] },
+    { "ship": "Hull A", "approximate": true,
+      "grids": [ { "name": "Spine", "width": 4, "length": 8, "height": 2, "maxBox": 32 } ] },
+    { "ship": "Freelancer MAX", "approximate": true,
+      "grids": [ { "name": "Hold", "width": 4, "length": 10, "height": 3, "maxBox": 16 } ] },
+    { "ship": "Zeus Mk II CL", "approximate": true,
+      "grids": [ { "name": "Hold", "width": 4, "length": 8, "height": 4, "maxBox": 32 } ] },
+    { "ship": "RAFT", "approximate": true,
+      "grids": [ { "name": "Bay 1", "width": 2, "length": 8, "height": 4, "maxBox": 32 },
+                 { "name": "Bay 2", "width": 2, "length": 8, "height": 4, "maxBox": 32 },
+                 { "name": "Bay 3", "width": 2, "length": 8, "height": 4, "maxBox": 32 } ] },
+    { "ship": "Caterpillar", "approximate": true,
+      "grids": [ { "name": "Module 1", "width": 4, "length": 12, "height": 3, "maxBox": 32 },
+                 { "name": "Module 2", "width": 4, "length": 12, "height": 3, "maxBox": 32 },
+                 { "name": "Module 3", "width": 4, "length": 12, "height": 3, "maxBox": 32 },
+                 { "name": "Module 4", "width": 4, "length": 12, "height": 3, "maxBox": 32 } ] },
+    { "ship": "C2 Hercules Starlifter", "approximate": true,
+      "grids": [ { "name": "Main bay", "width": 8, "length": 29, "height": 3, "maxBox": 32 } ] }
+  ]
+}

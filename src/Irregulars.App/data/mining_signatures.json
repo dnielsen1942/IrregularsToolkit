@@ -1,0 +1,26 @@
+{
+  // Base radar signatures. A scan reading is base × number of objects (3,400 = 2 × C-type).
+  // Values are community-sourced and can change between patches: correct them here if a
+  // reading doesn't classify. Copy to %APPDATA%\IrregularsToolkit\data\ to keep your edits.
+  "tolerance": 0.004,
+  "maxCluster": 15,
+  "signatures": [
+    { "name": "C-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1700 },
+    { "name": "E-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1900, "notes": "Best odds of Quantanium among asteroid types." },
+    { "name": "I-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1660 },
+    { "name": "M-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1850 },
+    { "name": "P-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1750 },
+    { "name": "Q-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1870 },
+    { "name": "S-type asteroid", "kind": "Asteroid", "method": "Ship", "base": 1720 },
+    { "name": "Felsic deposit", "kind": "Surface deposit", "method": "Ship", "base": 1770 },
+    { "name": "Gneiss deposit", "kind": "Surface deposit", "method": "Ship", "base": 1840 },
+    { "name": "Granite deposit", "kind": "Surface deposit", "method": "Ship", "base": 1920 },
+    { "name": "Igneous deposit", "kind": "Surface deposit", "method": "Ship", "base": 1950 },
+    { "name": "Obsidian deposit", "kind": "Surface deposit", "method": "Ship", "base": 1790 },
+    { "name": "Quartzite deposit", "kind": "Surface deposit", "method": "Ship", "base": 1820 },
+    { "name": "Shale deposit", "kind": "Surface deposit", "method": "Ship", "base": 1730 },
+    { "name": "Hand-mineable deposit", "kind": "FPS", "method": "FPS", "base": 3000 },
+    { "name": "ROC-mineable gems", "kind": "Ground vehicle", "method": "ROC", "base": 4000 },
+    { "name": "Salvageable hull panel", "kind": "Salvage", "method": "Salvage", "base": 2000 }
+  ]
+}

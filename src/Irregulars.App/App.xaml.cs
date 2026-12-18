@@ -1,0 +1,138 @@
+using System.Windows;
+using System.Windows.Threading;
+using Irregulars.App.Modules;
+using Irregulars.App.Services;
+using Irregulars.App.Shell;
+using Irregulars.App.Theme;
+using Irregulars.Core.Cargo;
+using Irregulars.Core.Events;
+using Irregulars.Core.External;
+using Irregulars.Core.Infrastructure;
+using Irregulars.Core.Mining;
+using Irregulars.Core.Missions;
+using Irregulars.Core.Settings;
+using Irregulars.Core.State;
+using Irregulars.Core.Storage;
+using Irregulars.Core.Telemetry;
+using Irregulars.Core.Trading;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Irregulars.App;
+
+public partial class App : Application
+{
+    private ServiceProvider? _services;
+
+    public static IServiceProvider Services => ((App)Current)._services!;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var paths = new AppPaths();
+        Log.Init(paths);
+        Log.Info("Starting Irregulars Toolkit");
+
+        DispatcherUnhandledException += OnUiException;
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => Log.Error("Unhandled", a.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, a) =>
+        {
+            Log.Error("Unobserved task", a.Exception);
+            a.SetObserved();
+        };
+
+        _services = ConfigureServices(paths).BuildServiceProvider();
+
+        _services.GetRequiredService<ThemeManager>().Apply();
+
+        var bus = _services.GetRequiredService<EventBus>();
+        bus.HandlerFailed += (ex, ev) => Log.Error($"Handler failed for {ev.Type}", ex);
+
+        // Create the always-on services so they start listening before the log replays.
+        _services.GetRequiredService<GameState>();
+        _services.GetRequiredService<ContractTracker>();
+        _services.GetRequiredService<JournalRecorder>();
+        _services.GetRequiredService<ActiveShip>();
+
+        var window = new MainWindow { DataContext = _services.GetRequiredService<MainViewModel>() };
+        MainWindow = window;
+        window.Show();
+
+        _services.GetRequiredService<GameLogSource>().Start();
+        _services.GetRequiredService<ClipboardWatcher>().Start();
+        _services.GetRequiredService<OcrScheduler>().Start();
+        _ = LoadExternalDataAsync();
+    }
+
+    private static IServiceCollection ConfigureServices(AppPaths paths)
+    {
+        var s = new ServiceCollection();
+        s.AddSingleton(paths);
+        s.AddSingleton<SettingsStore>();
+        s.AddSingleton<DataFiles>();
+        s.AddSingleton<EventBus>();
+        s.AddSingleton<LocationNames>();
+        s.AddSingleton<GameState>();
+        s.AddSingleton<GameLogSource>();
+        s.AddSingleton<ContractTracker>();
+        s.AddSingleton<Database>();
+        s.AddSingleton<JournalRecorder>();
+        s.AddSingleton<HttpCache>();
+        s.AddSingleton<UexClient>();
+        s.AddSingleton<ShipCatalog>();
+        s.AddSingleton<TerminalDirectory>();
+        s.AddSingleton<PriceBook>();
+        s.AddSingleton<ActiveShip>();
+        s.AddSingleton<CargoGridLibrary>();
+        s.AddSingleton<SignatureClassifier>();
+        s.AddSingleton<MiningData>();
+
+        s.AddSingleton<ThemeManager>();
+        s.AddSingleton<HotkeyService>();
+        s.AddSingleton<OcrService>();
+        s.AddSingleton<OcrScheduler>();
+        s.AddSingleton<ClipboardWatcher>();
+        s.AddSingleton<RsiProfileService>();
+        s.AddSingleton<ModuleRegistry>();
+        s.AddSingleton<MainViewModel>();
+        return s;
+    }
+
+    private async Task LoadExternalDataAsync()
+    {
+        var sp = _services!;
+        try
+        {
+            await Task.WhenAll(
+                sp.GetRequiredService<ShipCatalog>().LoadAsync(),
+                sp.GetRequiredService<TerminalDirectory>().LoadAsync());
+            await sp.GetRequiredService<PriceBook>().RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Loading external data failed", ex);
+        }
+    }
+
+    private void OnUiException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error("UI exception", e.Exception);
+        MessageBox.Show($"Something went wrong:\n\n{e.Exception.Message}\n\nThe app will keep running. Details are in the log.",
+            "Irregulars Toolkit", MessageBoxButton.OK, MessageBoxImage.Warning);
+        e.Handled = true;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            _services?.GetRequiredService<SettingsStore>().SaveNow();
+            _services?.GetRequiredService<ModuleRegistry>().ReleaseAll();
+            _services?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Shutdown", ex);
+        }
+        base.OnExit(e);
+    }
+}

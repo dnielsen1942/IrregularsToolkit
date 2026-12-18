@@ -1,0 +1,172 @@
+<UserControl x:Class="Irregulars.App.Features.Hauling.HaulingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:m="clr-namespace:Irregulars.Core.Missions;assembly=Irregulars.Core"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Hauling"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:HaulingViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="Re-plan" Command="{Binding RefreshCommand}"/>
+                <TextBlock Style="{StaticResource Heading}" Text="Hauling"/>
+            </DockPanel>
+
+            <!-- Ship + location -->
+            <Border Style="{StaticResource Panel}">
+                <WrapPanel>
+                    <StackPanel Margin="0,0,20,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Ship"/>
+                        <ComboBox ItemsSource="{Binding Ships}" SelectedItem="{Binding SelectedShip}" DisplayMemberPath="Label"
+                                  Width="260" IsTextSearchEnabled="True" TextSearch.TextPath="Label"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,20,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Capacity (SCU)"/>
+                        <TextBox Style="{StaticResource MonoBox}" Width="90" Text="{Binding Capacity, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                    <c:Readout Label="Current location" Value="{Binding CurrentLocation}" Size="Normal"/>
+                </WrapPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Note}" Text="{Binding ShipNote}" Margin="2,-6,0,10"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Route -->
+                <Border Style="{StaticResource PanelAccent}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Route"/>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding Stops}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:StopRow}">
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="24" Height="24" Background="{Binding Color}" VerticalAlignment="Top" CornerRadius="{DynamicResource Radius}">
+                                                <TextBlock Text="{Binding Number}" Foreground="Black" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Aboard}"/>
+                                                    <TextBlock Text="{Binding Location}" FontWeight="SemiBold"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Actions}" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="NEXT" Foreground="{DynamicResource Brush.Accent}" FontSize="{DynamicResource Font.Size.Small}"
+                                                           Visibility="{Binding IsNext, Converter={StaticResource BoolVis}}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource Brush.Warn}" TextWrapping="Wrap" FontSize="{DynamicResource Font.Size.Small}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                                   Text="The route re-plans by itself as the game log reports deliveries and location changes. Travel effort is a rough measure (same station &lt; same moon &lt; same planet &lt; across the system), not exact distance."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Loading plan -->
+                <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Loading plan"/>
+                        <ItemsControl ItemsSource="{Binding Legend}" Margin="0,0,0,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:LegendRow}">
+                                    <StackPanel Orientation="Horizontal" Margin="0,1">
+                                        <Rectangle Width="12" Height="12" Fill="{Binding Color}" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Text}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <c:CargoGridView Result="{Binding LoadPlan}" HorizontalAlignment="Left"/>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding PackNote}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Cargo lines (editable) -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBox Width="200" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0"
+                                     ToolTip="Title for a contract added by hand"/>
+                            <Button Content="Add contract" Command="{Binding AddContractCommand}"/>
+                            <Button Content="Add cargo line" Command="{Binding AddLineCommand}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Cargo (edit any cell)" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DataGrid x:Name="LinesGrid" ItemsSource="{Binding Lines}" IsReadOnly="False" MaxHeight="320"
+                              CellEditEnding="LinesGrid_CellEditEnding" RowHeight="28">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Commodity" Binding="{Binding Commodity}" Width="2*"/>
+                            <DataGridTextColumn Header="SCU" Binding="{Binding Scu}" Width="60"/>
+                            <DataGridTextColumn Header="Delivered" Binding="{Binding Delivered}" Width="80"/>
+                            <DataGridTextColumn Header="From" Binding="{Binding Origin}" Width="2*"/>
+                            <DataGridTextColumn Header="To" Binding="{Binding Destination}" Width="2*"/>
+                            <DataGridComboBoxColumn Header="Max box" SelectedItemBinding="{Binding MaxBox}" Width="80"
+                                                    ItemsSource="{Binding DataContext.BoxSizes, Source={x:Reference LinesGrid}}"/>
+                            <DataGridCheckBoxColumn Header="Aboard" Binding="{Binding Loaded}" Width="70"/>
+                            <DataGridTemplateColumn Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Remove" Style="{StaticResource GhostButton}"
+                                                Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
+                               Text="Lines fill in automatically from contract objectives in Game.log (deliver X SCU of Y to Z). Pick-up points and max box size usually only appear in the mobiGlas, so check those columns. Tick 'Aboard' once loaded."/>
+                </StackPanel>
+            </Border>
+
+            <!-- Contracts -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Hauling contracts"/>
+                    <ItemsControl ItemsSource="{Binding Contracts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:Contract}">
+                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,5">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Content="Done" Style="{StaticResource GhostButton}"
+                                                    Command="{Binding DataContext.CompleteContractCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Content="Remove" Style="{StaticResource GhostButton}"
+                                                    Command="{Binding DataContext.RemoveContractCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="{Binding Accepted, StringFormat=Accepted {0:ddd HH:mm}}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

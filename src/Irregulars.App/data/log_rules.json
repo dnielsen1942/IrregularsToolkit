@@ -1,0 +1,247 @@
+{
+  // Game.log parsing rules. Evaluated top to bottom; the first match wins unless "continue": true.
+  // Named regex groups (?<name>...) become event fields. "contains" is a fast pre-filter.
+  // Patterns were checked against real Game.log files from game build 4.x (Nov-Dec 2026).
+  // "verified": false = inferred, not yet confirmed. Edit while the app runs; it reloads on save.
+  // Your own copy goes in %APPDATA%\IrregularsToolkit\data\ (Settings > Data files > Edit).
+  // Test any line in Settings > Game log > Log rule tester.
+  "version": 2,
+  "timestampPattern": "^<(?<ts>\\d{4}-\\d{2}-\\d{2}T[^>]+)>",
+  "rules": [
+    // ---------- Session ----------
+    {
+      "id": "login.character",
+      "type": "CharacterLogin",
+      "category": "Session",
+      "contains": "<AccountLoginCharacterStatus_Character>",
+      "pattern": "geid (?<geid>\\d+).*?name (?<handle>[^\\s]+) - state",
+      "summary": "Logged in as {handle}"
+    },
+    {
+      "id": "login.legacy",
+      "type": "CharacterLogin",
+      "category": "Session",
+      "contains": "<Legacy login response>",
+      "pattern": "Handle\\[(?<handle>[^\\]]+)\\]",
+      "summary": "Logged in as {handle}"
+    },
+    {
+      "id": "server.join",
+      "type": "ServerJoined",
+      "category": "Session",
+      "contains": "{Join PU}",
+      "pattern": "\\{Join PU\\}.*?id\\[(?<shard>[^\\]]+)\\]",
+      "summary": "Joined the persistent universe"
+    },
+    {
+      "id": "system.quit",
+      "type": "GameQuit",
+      "category": "Session",
+      "contains": "<SystemQuit>",
+      "pattern": "SystemQuit",
+      "summary": "Game closed"
+    },
+
+    // ---------- Location / travel ----------
+    {
+      "id": "location.inventory",
+      "type": "LocationChanged",
+      "category": "Location",
+      "contains": "<RequestLocationInventory>",
+      "pattern": "Location\\[(?<location>[^\\]]+)\\]",
+      "summary": "At {location}"
+    },
+    {
+      "id": "quantum.target",
+      "type": "QuantumTargetSelected",
+      "category": "Location",
+      "contains": "Player Selected Quantum Target",
+      "pattern": "\\| (?<vehicle>[A-Za-z][A-Za-z0-9_]*_\\d{6,})\\[(?<vehicleId>\\d+)\\]\\|.*?selected point (?<target>\\S+)",
+      "summary": "Quantum target set: {target}"
+    },
+    {
+      "id": "quantum.arrived",
+      "type": "QuantumArrived",
+      "category": "Location",
+      "contains": "<Quantum Drive Arrived",
+      "pattern": "\\| (?<vehicle>[A-Za-z][A-Za-z0-9_]*_\\d{6,})\\[(?<vehicleId>\\d+)\\]\\|",
+      "summary": "Quantum travel complete"
+    },
+
+    // ---------- Vehicles ----------
+    {
+      "id": "vehicle.navigation",
+      "type": "VehicleActive",
+      "category": "Vehicle",
+      "contains": "[ItemNavigation]",
+      "pattern": "\\| (?<vehicle>[A-Za-z][A-Za-z0-9_]*_\\d{6,})\\[(?<vehicleId>\\d+)\\]\\|",
+      "summary": "Flying {vehicle}",
+      "notes": "Navigation lines name the ship you're piloting; used to detect boarding."
+    },
+    {
+      "id": "vehicle.spawned",
+      "type": "VehicleSpawned",
+      "category": "Vehicle",
+      "contains": "SetVehicleSpawningInformations",
+      "pattern": "VehicleEntityId: \\[(?<vehicleId>\\d+)\\]",
+      "summary": "Ship delivered to hangar/pad"
+    },
+    {
+      "id": "vehicle.control.granted",
+      "type": "VehicleEntered",
+      "category": "Vehicle",
+      "contains": "<Vehicle Control Flow>",
+      "pattern": "(?:granted|requesting) control token for '(?<vehicle>[^']+)' \\[(?<vehicleId>\\d+)\\]",
+      "summary": "Took controls of {vehicle}",
+      "verified": false,
+      "notes": "Recent builds only log the release; kept in case the grant line returns."
+    },
+    {
+      "id": "vehicle.control.released",
+      "type": "VehicleExited",
+      "category": "Vehicle",
+      "contains": "<Vehicle Control Flow>",
+      "pattern": "releasing control token for '(?<vehicle>[^']+)'",
+      "summary": "Left controls of {vehicle}"
+    },
+    {
+      "id": "vehicle.destroyed",
+      "type": "VehicleDamaged",
+      "category": "Combat",
+      "contains": "<Vehicle Destroyed>",
+      "pattern": "Vehicle '(?<vehicle>[^']+)' \\[(?<vehicleId>\\d+)\\] class '(?<class>[^']+)' \\(owner player \\[(?<ownerId>\\d+)\\], driver \\[(?<driverId>\\d+)\\]\\) destroyed: reason \\[(?<damageType>[^\\]]+)\\] level \\[(?<from>\\d+)\\] -> \\[(?<to>\\d+)\\].*?killer '(?<cause>[^']*)' \\[(?<killerId>\\d+)\\]",
+      "summary": "{class} destroyed ({damageType}) by {cause}"
+    },
+    {
+      "id": "vehicle.destruction.legacy",
+      "type": "VehicleDamaged",
+      "category": "Combat",
+      "contains": "<Vehicle Destruction>",
+      "pattern": "Vehicle '(?<vehicle>[^']+)' \\[(?<vehicleId>\\d+)\\] in zone '(?<zone>[^']+)'.*?driven by '(?<driver>[^']+)'.*?advanced from destroy level (?<from>\\d+) to (?<to>\\d+) caused by '(?<cause>[^']+)'.*?with '(?<damageType>[^']+)'",
+      "summary": "{vehicle} destroy level {from}→{to} by {cause}",
+      "verified": false,
+      "notes": "Older log format."
+    },
+
+    // ---------- Combat ----------
+    {
+      "id": "combat.actor_death",
+      "type": "ActorDeath",
+      "category": "Combat",
+      "contains": "<Actor Death>",
+      "pattern": "CActor::Kill: '(?<victim>[^']+)' \\[(?<victimId>\\d+)\\] in zone '(?<zone>[^']+)' killed by '(?<killer>[^']+)' \\[(?<killerId>\\d+)\\] using '(?<weapon>[^']+)'(?: \\[Class (?<weaponClass>[^\\]]+)\\])? with damage type '(?<damageType>[^']+)'",
+      "summary": "{victim} killed by {killer} ({damageType})",
+      "verified": false,
+      "notes": "Not written by current client builds; kept in case CIG restores it."
+    },
+    {
+      "id": "combat.player_died",
+      "type": "PlayerDied",
+      "category": "Combat",
+      "contains": "PopulateItemPortForItemRecoveryEntitlement",
+      "pattern": "ItemRecoveryEntitlement",
+      "summary": "You died (items marked for recovery)",
+      "notes": "Each death writes a burst of these lines; the app counts one death per burst."
+    },
+
+    // ---------- Contracts ----------
+    {
+      "id": "mission.accepted",
+      "type": "ContractAccepted",
+      "category": "Mission",
+      "contains": "Contract Accepted",
+      "pattern": "Added notification \"Contract Accepted:\\s*(?<title>.*?):?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Accepted: {title}"
+    },
+    {
+      "id": "mission.complete",
+      "type": "ContractCompleted",
+      "category": "Mission",
+      "contains": "Contract Complete",
+      "pattern": "Added notification \"Contract Complete:\\s*(?<title>.*?):?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Completed: {title}"
+    },
+    {
+      "id": "mission.failed",
+      "type": "ContractFailed",
+      "category": "Mission",
+      "contains": "Contract Failed",
+      "pattern": "Added notification \"Contract Failed:\\s*(?<title>.*?):?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Failed: {title}"
+    },
+    {
+      "id": "mission.abandoned",
+      "type": "ContractAbandoned",
+      "category": "Mission",
+      "contains": "Added notification \"Contract",
+      "pattern": "Added notification \"Contract (?:Abandoned|Withdrawn|Cancelled|Canceled):\\s*(?<title>.*?):?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Abandoned: {title}",
+      "verified": false
+    },
+    {
+      "id": "mission.objective.new",
+      "type": "ObjectiveAdded",
+      "category": "Mission",
+      "contains": "New Objective",
+      "pattern": "Added notification \"New Objective:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Objective: {text}"
+    },
+    {
+      "id": "mission.objective.complete",
+      "type": "ObjectiveCompleted",
+      "category": "Mission",
+      "contains": "Objective Complete",
+      "pattern": "Added notification \"Objective Complete:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "summary": "Objective done: {text}"
+    },
+
+    // ---------- Economy ----------
+    {
+      "id": "economy.shop_buy",
+      "type": "ShopPurchase",
+      "category": "Economy",
+      "contains": "SendShopBuyRequest",
+      "pattern": "shopName\\[(?<shop>[^\\]]*)\\].*?client_price\\[(?<total>[\\d.]+)\\].*?itemName\\[(?<item>[^\\]]+)\\]\\s*quantity\\[(?<quantity>\\d+)\\]",
+      "summary": "Bought {quantity} × {item} for {total} aUEC",
+      "notes": "client_price is the total for the whole quantity."
+    },
+    {
+      "id": "economy.shop_buy.standard",
+      "type": "ShopPurchase",
+      "category": "Economy",
+      "contains": "SendStandardItemBuyRequest",
+      "pattern": "itemName\\[(?<item>[^\\]]+)\\].*?price\\[(?<total>[\\d.]+)\\]",
+      "summary": "Bought {item} for {total} aUEC",
+      "verified": false
+    },
+    {
+      "id": "economy.commodity_buy",
+      "type": "CommodityTrade",
+      "category": "Economy",
+      "contains": "SendCommodityBuyRequest",
+      "pattern": "shopName\\[(?<shop>[^\\]]*)\\].*?price\\[(?<total>[\\d.]+)\\].*?shopPricePerCentiSCU\\[(?<pricePerCscu>[\\d.]+)\\].*?resourceGUID\\[(?<resource>[^\\]]*)\\].*?quantity\\[(?<cscu>[\\d.]+) cSCU\\](?:.*?boxSize\\[(?<boxSize>[\\d.]+)\\])?",
+      "summary": "Commodity purchase: {cscu} cSCU for {total} aUEC",
+      "notes": "price is the total; quantity is in cSCU (100 cSCU = 1 SCU). side is added by the app."
+    },
+    {
+      "id": "economy.commodity_sell",
+      "type": "CommodityTrade",
+      "category": "Economy",
+      "contains": "SendCommoditySellRequest",
+      "pattern": "shopName\\[(?<shop>[^\\]]*)\\].*?price\\[(?<total>[\\d.]+)\\](?:.*?resourceGUID\\[(?<resource>[^\\]]*)\\])?(?:.*?quantity\\[(?<cscu>[\\d.]+) cSCU\\])?",
+      "summary": "Commodity sale: {cscu} cSCU for {total} aUEC",
+      "verified": false,
+      "notes": "Assumed to mirror the buy line."
+    },
+
+    // ---------- Catch-all for other HUD notifications ----------
+    {
+      "id": "notification.generic",
+      "type": "Notification",
+      "category": "Other",
+      "contains": "<SHUDEvent_OnNotification>",
+      "pattern": "Added notification \"(?<text>.*?)\\s*:?\\s*\"",
+      "summary": "{text}"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+<UserControl x:Class="Irregulars.App.Features.Combat.CombatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Combat"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:CombatViewModel}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <TextBlock Style="{StaticResource Heading}" Text="Combat"/>
+            <Border Style="{StaticResource Chip}" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Mode}" FontSize="{DynamicResource Font.Size.Small}"/>
+            </Border>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Panel}">
+                <WrapPanel>
+                    <c:Readout Label="Kills" Value="{Binding Kills}" Tone="good" Size="Huge"/>
+                    <c:Readout Label="Deaths" Value="{Binding Deaths}" Tone="bad" Size="Huge"/>
+                    <c:Readout Label="K/D" Value="{Binding Kd}" Size="Huge"/>
+                    <c:Readout Label="Ships downed" Value="{Binding VehicleKills}" Size="Huge"/>
+                </WrapPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Last death"/>
+                    <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding LastDeath, TargetNullValue=None this session}" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding LastDeathDetail}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Who keeps getting you" Margin="0,10,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Nemeses}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Count}"/>
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Visibility="{Binding InShip, Converter={StaticResource BoolVis}}">
+                        <TextBlock Style="{StaticResource Label}" Text="Your ship: defence &amp; firepower"/>
+                        <ItemsControl ItemsSource="{Binding Defence}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"/>
+                                        <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}" Margin="0,0,8,0"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding InShip, Converter={StaticResource NotBoolVis}}">
+                        <TextBlock Style="{StaticResource Label}" Text="Weapons used against you"/>
+                        <ItemsControl ItemsSource="{Binding WeaponsAgainst}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Count}"/>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Live}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock Text="{Binding Name}" Width="110" Style="{StaticResource Dim}"/>
+                                    <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Panel}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <CheckBox DockPanel.Dock="Right" Content="Only events involving me" IsChecked="{Binding OnlyMine}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Combat feed"/>
+                </DockPanel>
+                <DataGrid ItemsSource="{Binding Feed}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Setter Property="Foreground" Value="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="80"/>
+                        <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="70"/>
+                        <DataGridTextColumn Header="Victim" Binding="{Binding Victim}" Width="*"/>
+                        <DataGridTextColumn Header="By" Binding="{Binding Attacker}" Width="*"/>
+                        <DataGridTextColumn Header="Weapon" Binding="{Binding Weapon}" Width="*"/>
+                        <DataGridTextColumn Header="Damage" Binding="{Binding Damage}" Width="90"/>
+                        <DataGridTextColumn Header="Zone" Binding="{Binding Zone}" Width="*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

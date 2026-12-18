@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Irregulars.Core/Irregulars.Core.csproj" />
+    <Project Path="src/Irregulars.App/Irregulars.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Irregulars.Core.Tests/Irregulars.Core.Tests.csproj" />
+  </Folder>
+</Solution>

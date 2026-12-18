@@ -1,0 +1,147 @@
+﻿<UserControl x:Class="Irregulars.App.Features.Trading.TradingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Trading"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:TradingViewModel}">
+    <TabControl>
+        <TabItem Header="Find trades">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,8,0">
+                    <!-- Query -->
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,16,6">
+                                    <TextBlock Style="{StaticResource Label}" Text="Ship"/>
+                                    <ComboBox ItemsSource="{Binding Ships}" SelectedItem="{Binding SelectedShip}" DisplayMemberPath="Label" Width="230"
+                                              IsTextSearchEnabled="True" TextSearch.TextPath="Label"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,6">
+                                    <TextBlock Style="{StaticResource Label}" Text="Cargo SCU"/>
+                                    <TextBox Style="{StaticResource MonoBox}" Width="80" Text="{Binding Capacity}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,6">
+                                    <TextBlock Style="{StaticResource Label}" Text="Budget aUEC"/>
+                                    <TextBox Style="{StaticResource MonoBox}" Width="110" Text="{Binding Budget, StringFormat=N0}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,6">
+                                    <TextBlock Style="{StaticResource Label}" Text="System"/>
+                                    <ComboBox ItemsSource="{Binding Systems}" SelectedItem="{Binding StarSystem}" Width="130"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,6">
+                                    <TextBlock Style="{StaticResource Label}" Text="Min profit"/>
+                                    <TextBox Style="{StaticResource MonoBox}" Width="90" Text="{Binding MinProfit, StringFormat=N0}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,6" VerticalAlignment="Bottom">
+                                    <CheckBox Content="Include illegal" IsChecked="{Binding IncludeIllegal}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock Text="{Binding DataStatus}" Foreground="{Binding DataTone, Converter={StaticResource ToneBrush}}"
+                                           VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Small}"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Refresh prices" Command="{Binding RefreshPricesCommand}"/>
+                                    <TextBlock Text="Legs" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0"/>
+                                    <TextBox Style="{StaticResource MonoBox}" Width="40" Text="{Binding Legs}" Margin="0,0,6,0"/>
+                                    <Button Content="Build loop" Command="{Binding BuildLoopCommand}"
+                                            ToolTip="Chain trades: each leg starts where the last one sold, reinvesting profit"/>
+                                    <Button Content="Find trades" Command="{Binding SearchCommand}" Style="{StaticResource AccentButton}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Results -->
+                    <Border Style="{StaticResource Panel}">
+                        <DataGrid ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" Height="280">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Commodity" Binding="{Binding Commodity}" Width="1.3*"/>
+                                <DataGridTextColumn Header="Buy at" Binding="{Binding BuyAt.TerminalName}" Width="2*"/>
+                                <DataGridTextColumn Header="Buy" Binding="{Binding BuyAt.Buy, StringFormat=N2}" Width="70"/>
+                                <DataGridTextColumn Header="Sell at" Binding="{Binding SellAt.TerminalName}" Width="2*"/>
+                                <DataGridTextColumn Header="Sell" Binding="{Binding SellAt.Sell, StringFormat=N2}" Width="70"/>
+                                <DataGridTextColumn Header="SCU" Binding="{Binding Scu}" Width="55"/>
+                                <DataGridTextColumn Header="Cost" Binding="{Binding Investment, StringFormat=N0}" Width="85"/>
+                                <DataGridTextColumn Header="Profit" Binding="{Binding Profit, StringFormat=N0}" Width="85"/>
+                                <DataGridTextColumn Header="ROI %" Binding="{Binding RoiPercent, StringFormat=0}" Width="55"/>
+                                <DataGridTextColumn Header="Travel" Binding="{Binding Effort, StringFormat=0.#}" Width="55"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+
+                    <!-- Plan -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource PanelAccent}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Flight plan"/>
+                                <TextBlock Text="{Binding PlanSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding Plan}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:PlanStep}">
+                                            <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,5">
+                                                <DockPanel>
+                                                    <Rectangle Width="4" Fill="{Binding Color}" Margin="0,0,8,0"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Text}"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                                           Text="Prices are community data and can be out of date. Check stock and price at the terminal before buying. 'Travel' is a rough effort score, not distance."/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Loading plan (first leg)"/>
+                                <c:CargoGridView Result="{Binding LoadPlan}" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <TabItem Header="Capture prices in game">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Style="{StaticResource Panel}" Margin="0,0,8,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
+                                   Text="Open a commodity terminal in game, then press Capture (or the hotkey you set on a 'trading.terminal' region in Settings â†’ Screen reading). Recognised prices appear below. Check them, then save them. Saved prices override UEX for three hours and feed the trade finder."/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource Label}" Text="Terminal"/>
+                                <TextBox Width="260" Text="{Binding CaptureTerminal, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource Label}" Text="These are"/>
+                                <ComboBox ItemsSource="{Binding Sides}" SelectedItem="{Binding CaptureSide}" Width="90"/>
+                            </StackPanel>
+                            <Button Content="Capture" Command="{Binding CaptureCommand}" VerticalAlignment="Bottom"/>
+                            <Button Content="Save prices" Command="{Binding SaveCapturedCommand}" Style="{StaticResource AccentButton}" VerticalAlignment="Bottom"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding CaptureNote}" Style="{StaticResource Dim}" Margin="0,0,0,6"/>
+                        <DataGrid ItemsSource="{Binding Captured}" IsReadOnly="False" MaxHeight="400">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Keep" Binding="{Binding Keep, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                                <DataGridTextColumn Header="Commodity" Binding="{Binding Commodity}" IsReadOnly="True" Width="*"/>
+                                <DataGridTextColumn Header="Price / SCU" Binding="{Binding Price}" Width="110"/>
+                                <DataGridTextColumn Header="Read from" Binding="{Binding Line}" IsReadOnly="True" Width="2*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </TabItem>
+    </TabControl>
+</UserControl>

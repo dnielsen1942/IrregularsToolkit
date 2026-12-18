@@ -1,0 +1,40 @@
+{
+  // Checklists shown on the Flight page. Edit freely: add your own keybinds and procedures.
+  "sections": [
+    {
+      "title": "Before launch",
+      "items": [
+        "Power on, engines on",
+        "Check fuel: hydrogen and quantum",
+        "Request departure from ATC",
+        "Raise landing gear once clear of the pad"
+      ]
+    },
+    {
+      "title": "Landing",
+      "items": [
+        "Request landing from ATC and note the pad/hangar",
+        "Drop below 200 m/s on approach, then use SCM",
+        "Landing gear down",
+        "Use VTOL / landing mode for heavy ships",
+        "Line up with the pad markers and descend slowly"
+      ]
+    },
+    {
+      "title": "Quantum travel",
+      "items": [
+        "Set route in the starmap",
+        "Spool quantum drive, align with the marker",
+        "Check you have enough quantum fuel for the jump"
+      ]
+    },
+    {
+      "title": "Damage response",
+      "items": [
+        "Shields: shift power and reinforce the hit face",
+        "Leave combat range before repairing",
+        "Hull critical (soft death): get off the ship or call for rescue"
+      ]
+    }
+  ]
+}

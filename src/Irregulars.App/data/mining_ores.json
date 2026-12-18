@@ -1,0 +1,41 @@
+{
+  // Ores the scan parser recognises, and how they map to UEX commodity names for prices.
+  // Tier is a rough at-a-glance value band; adjust to taste. Prices themselves come live from UEX.
+  "volatileTimerMinutes": 15,
+  "highlightPercent": 10,
+  "rockTypes": [ "C-type", "E-type", "I-type", "M-type", "P-type", "Q-type", "S-type",
+                 "Felsic", "Gneiss", "Granite", "Igneous", "Obsidian", "Quartzite", "Shale" ],
+  "ores": [
+    { "name": "Quantanium", "refinedCommodity": "Quantanium", "tier": "S", "volatile": true },
+    { "name": "Bexalite", "refinedCommodity": "Bexalite", "tier": "A" },
+    { "name": "Taranite", "refinedCommodity": "Taranite", "tier": "A" },
+    { "name": "Riccite", "refinedCommodity": "Riccite", "tier": "A" },
+    { "name": "Stileron", "refinedCommodity": "Stileron", "tier": "A" },
+    { "name": "Borase", "refinedCommodity": "Borase", "tier": "B" },
+    { "name": "Laranite", "refinedCommodity": "Laranite", "tier": "B" },
+    { "name": "Agricium", "refinedCommodity": "Agricium", "tier": "B" },
+    { "name": "Hephaestanite", "refinedCommodity": "Hephaestanite", "tier": "B" },
+    { "name": "Gold", "refinedCommodity": "Gold", "tier": "B" },
+    { "name": "Beryl", "refinedCommodity": "Beryl", "tier": "B" },
+    { "name": "Titanium", "refinedCommodity": "Titanium", "tier": "C" },
+    { "name": "Tungsten", "refinedCommodity": "Tungsten", "tier": "C" },
+    { "name": "Diamond", "refinedCommodity": "Diamond", "tier": "C" },
+    { "name": "Copper", "refinedCommodity": "Copper", "tier": "C" },
+    { "name": "Corundum", "refinedCommodity": "Corundum", "tier": "C" },
+    { "name": "Quartz", "refinedCommodity": "Quartz", "tier": "C" },
+    { "name": "Aluminum", "refinedCommodity": "Aluminum", "tier": "C" },
+    { "name": "Iron", "refinedCommodity": "Iron", "tier": "C" },
+    { "name": "Tin", "refinedCommodity": "Tin", "tier": "C" },
+    { "name": "Silicon", "refinedCommodity": "Silicon", "tier": "C" },
+    { "name": "Ice", "refinedCommodity": "Ice", "tier": "C" },
+    { "name": "Lindinium", "refinedCommodity": "Lindinium", "tier": "B" },
+    { "name": "Torite", "refinedCommodity": "Torite", "tier": "B" },
+    { "name": "Aslarite", "refinedCommodity": "Aslarite", "tier": "B" },
+    { "name": "Savrilium", "refinedCommodity": "Savrilium", "tier": "A" },
+    { "name": "Hadanite", "rawCommodity": "Hadanite", "tier": "A" },
+    { "name": "Dolivine", "rawCommodity": "Dolivine", "tier": "B" },
+    { "name": "Aphorite", "rawCommodity": "Aphorite", "tier": "B" },
+    { "name": "Janalite", "rawCommodity": "Janalite", "tier": "A" },
+    { "name": "Inert Materials", "tier": "-" }
+  ]
+}

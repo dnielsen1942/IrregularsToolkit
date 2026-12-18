@@ -1,0 +1,111 @@
+<UserControl x:Class="Irregulars.App.Features.Personal.PersonalView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Personal"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:PersonalViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
+            <TextBlock Style="{StaticResource Heading}" Text="Personal" Margin="0,0,0,12"/>
+
+            <!-- Identity / session row -->
+            <Border Style="{StaticResource Panel}">
+                <WrapPanel>
+                    <c:Readout Label="Handle" Value="{Binding Handle}"/>
+                    <c:Readout Label="Organization" Value="{Binding Org}"/>
+                    <c:Readout Label="Enlisted" Value="{Binding Enlisted}"/>
+                    <c:Readout Label="Session" Value="{Binding SessionTime}"/>
+                    <c:Readout Label="Shard" Value="{Binding Shard}" Size="Normal"/>
+                    <c:Readout Label="Kills" Value="{Binding Kills}"/>
+                    <c:Readout Label="Deaths" Value="{Binding Deaths}"/>
+                </WrapPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <!-- Context block: changes with seat -->
+                    <Border Style="{StaticResource PanelAccent}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding ContextTitle}"/>
+
+                            <!-- On foot -->
+                            <StackPanel Visibility="{Binding InShip, Converter={StaticResource NotBoolVis}}">
+                                <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding Location}" TextWrapping="Wrap"/>
+                                <TextBlock Style="{StaticResource Note}" Text="{Binding LocationCode}" Margin="0,2,0,8"/>
+                                <TextBlock Style="{StaticResource Value}" Text="{Binding Coordinates}"
+                                           Visibility="{Binding Coordinates, Converter={StaticResource NotNullVis}}"/>
+                                <TextBlock Style="{StaticResource Note}" Visibility="{Binding Coordinates, Converter={StaticResource NullVis}}"
+                                           Text="Tip: type /showlocation in game chat; the coordinates it copies are picked up automatically."/>
+                            </StackPanel>
+
+                            <!-- In a ship -->
+                            <StackPanel Visibility="{Binding InShip, Converter={StaticResource BoolVis}}">
+                                <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding ShipName}"/>
+                                <TextBlock Style="{StaticResource Dim}" Text="{Binding ShipMaker}" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <c:Readout Label="Seat" Value="{Binding Seat}" Size="Normal"/>
+                                    <c:Readout Label="Vehicle state" Value="{Binding HullState}" Tone="{Binding HullTone}" Size="Normal"/>
+                                    <c:Readout Label="Location" Value="{Binding Location}" Size="Normal"/>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="{Binding ShipFacts}" Margin="0,4,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Specs}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,1,16,1">
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"/>
+                                                <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}" Margin="0,0,8,0"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                                           Text="Spec lines are filtered to what matters for your seat. Change the seat in the bar at the top."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding ActiveContracts, StringFormat=Active contracts ({0})}"/>
+                            <ItemsControl ItemsSource="{Binding ContractTitles}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" Margin="0,2"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Note}" Text="No active contracts detected."
+                                       Visibility="{Binding ContractTitles.Count, Converter={StaticResource NullVis}, ConverterParameter=0}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Recent locations"/>
+                        <ItemsControl ItemsSource="{Binding History}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Brush.TextDim}" Text="{Binding Time}" Width="48"/>
+                                        <TextBlock Text="{Binding Text}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

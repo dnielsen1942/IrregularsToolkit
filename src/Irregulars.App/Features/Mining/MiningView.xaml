@@ -1,0 +1,139 @@
+<UserControl x:Class="Irregulars.App.Features.Mining.MiningView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Mining"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:MiningViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,8,0">
+            <DockPanel Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Read signal" Command="{Binding ReadSignalCommand}" ToolTip="OCR the 'mining.signal' region now"/>
+                    <Button Content="Read scan" Command="{Binding ReadScanCommand}" Style="{StaticResource AccentButton}" ToolTip="OCR the 'mining.scan' region now"/>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="Mining"/>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Signature identification -->
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Radar signature"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Identify" Command="{Binding ClassifyCommand}" Margin="6,0,0,0"/>
+                            <TextBox Style="{StaticResource MonoBox}" Text="{Binding SignalInput, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Type the RS signal value (e.g. 3400) or let OCR fill it in">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding ClassifyCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <TextBlock Text="{Binding SignalResult}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding Matches}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:MatchRow}">
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,4">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Method}"/>
+                                                <TextBlock Text="{Binding Label}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                            </DockPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="{Binding Kind}"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="{Binding Detail}"
+                                                       Visibility="{Binding Detail, Converter={StaticResource NotNullVis}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                                   Text="Readings are a base signature × the number of rocks. Base values live in mining_signatures.json; correct them there after a patch."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Volatile timer + refineries -->
+                <StackPanel Grid.Column="1">
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Volatile cargo timer"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Command="{Binding ToggleVolatileCommand}" VerticalAlignment="Center">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Content" Value="Start"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VolatileRunning}" Value="True">
+                                                    <Setter Property="Content" Value="Stop"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <TextBlock Style="{StaticResource ValueHuge}" Text="{Binding VolatileTime, TargetNullValue=--:--}"
+                                           Foreground="{Binding VolatileTone, Converter={StaticResource ToneBrush}}"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Note}" Text="For Quantanium and other volatile loads. Duration is set in mining_ores.json."/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Refineries"/>
+                            <ItemsControl ItemsSource="{Binding Refineries}" MaxHeight="180">
+                                <ItemsControl.Template>
+                                    <ControlTemplate><ScrollViewer><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                                </ItemsControl.Template>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Note}" Text="Loads from UEX when online."
+                                       Visibility="{Binding Refineries.Count, Converter={StaticResource NullVis}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Scan result -->
+            <Border Style="{StaticResource PanelAccent}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding ScansThisSession, StringFormat=Scans read: {0}}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Last scan"/>
+                    </DockPanel>
+                    <WrapPanel>
+                        <c:Readout Label="Rock" Value="{Binding RockType}"/>
+                        <c:Readout Label="Mass" Value="{Binding Mass}"/>
+                        <c:Readout Label="Resistance" Value="{Binding Resistance}" Tone="{Binding ResistanceTone}"/>
+                        <c:Readout Label="Instability" Value="{Binding Instability}" Tone="{Binding InstabilityTone}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Verdict}" Foreground="{Binding VerdictTone, Converter={StaticResource ToneBrush}}"
+                               FontWeight="SemiBold" Margin="0,4,0,8" TextWrapping="Wrap"/>
+                    <DataGrid ItemsSource="{Binding Ores}" MaxHeight="300">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="Foreground" Value="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ore" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="%" Binding="{Binding Percent, StringFormat=0.##}" Width="70"/>
+                            <DataGridTextColumn Header="Tier" Binding="{Binding Tier}" Width="50"/>
+                            <DataGridTextColumn Header="Best sell / SCU" Binding="{Binding Price}" Width="110"/>
+                            <DataGridTextColumn Header="Where" Binding="{Binding Note}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
+                               Text="Set up a 'mining.scan' region in Settings → Screen reading around the scan panel (mass, resistance, instability and the ore list), and optionally a hotkey. Resistance/instability colours are rough guides; laser setup matters."/>
+                    <Expander Header="Raw OCR text" Margin="0,6,0,0" Foreground="{DynamicResource Brush.TextDim}">
+                        <TextBox Style="{StaticResource MonoBox}" Text="{Binding RawText, Mode=OneWay}" IsReadOnly="True"
+                                 TextWrapping="Wrap" MinHeight="60" AcceptsReturn="True"/>
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

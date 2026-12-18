@@ -1,0 +1,46 @@
+{
+  // Readable names for engine location codes seen in Game.log (e.g. "Location[Stanton1_Lorville]").
+  // "codes" are exact matches; "tokens" translate pieces of codes that aren't listed.
+  // Add entries as you meet new codes in the Journal.
+  "codes": {
+    "Stanton1_Lorville":   { "name": "Lorville", "body": "Hurston", "system": "Stanton" },
+    "Stanton2_Orison":     { "name": "Orison", "body": "Crusader", "system": "Stanton" },
+    "Stanton3_Area18":     { "name": "Area 18", "body": "ArcCorp", "system": "Stanton" },
+    "Stanton4_NewBabbage": { "name": "New Babbage", "body": "microTech", "system": "Stanton" },
+    "RR_HUR_LEO": { "name": "Everus Harbor", "body": "Hurston", "system": "Stanton" },
+    "RR_CRU_LEO": { "name": "Seraphim Station", "body": "Crusader", "system": "Stanton" },
+    "RR_ARC_LEO": { "name": "Baijini Point", "body": "ArcCorp", "system": "Stanton" },
+    "RR_MIC_LEO": { "name": "Port Tressler", "body": "microTech", "system": "Stanton" }
+  },
+  "tokens": {
+    "Stanton": "Stanton",
+    "Stanton1": "Hurston",
+    "Stanton1a": "Arial",
+    "Stanton1b": "Aberdeen",
+    "Stanton1c": "Magda",
+    "Stanton1d": "Ita",
+    "Stanton2": "Crusader",
+    "Stanton2a": "Cellin",
+    "Stanton2b": "Daymar",
+    "Stanton2c": "Yela",
+    "Stanton3": "ArcCorp",
+    "Stanton3a": "Lyria",
+    "Stanton3b": "Wala",
+    "Stanton4": "microTech",
+    "Stanton4a": "Calliope",
+    "Stanton4b": "Clio",
+    "Stanton4c": "Euterpe",
+    "Pyro": "Pyro",
+    "HUR": "Hurston",
+    "CRU": "Crusader",
+    "ARC": "ArcCorp",
+    "MIC": "microTech",
+    "RR": "",
+    "LEO": "station",
+    "L1": "L1",
+    "L2": "L2",
+    "L3": "L3",
+    "L4": "L4",
+    "L5": "L5"
+  }
+}

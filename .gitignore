@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+publish/
+
+# IDEs and local files
+.idea/
+.vscode/
+*.DotSettings.user
+*.db
+*.log
+Thumbs.db
