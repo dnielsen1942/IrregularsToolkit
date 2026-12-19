@@ -120,8 +120,20 @@
                             <DataGridTextColumn Header="Delivered" Binding="{Binding Delivered}" Width="80"/>
                             <DataGridTextColumn Header="From" Binding="{Binding Origin}" Width="2*"/>
                             <DataGridTextColumn Header="To" Binding="{Binding Destination}" Width="2*"/>
-                            <DataGridComboBoxColumn Header="Max box" SelectedItemBinding="{Binding MaxBox}" Width="80"
-                                                    ItemsSource="{Binding DataContext.BoxSizes, Source={x:Reference LinesGrid}}"/>
+                            <!-- The column isn't in the visual tree, so the list is set on each cell's ComboBox,
+                                 which can find the grid. (An x:Reference to the grid here is a cycle and stops the page loading.) -->
+                            <DataGridComboBoxColumn Header="Max box" SelectedItemBinding="{Binding MaxBox}" Width="80">
+                                <DataGridComboBoxColumn.ElementStyle>
+                                    <Style TargetType="ComboBox">
+                                        <Setter Property="ItemsSource" Value="{Binding DataContext.BoxSizes, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                    </Style>
+                                </DataGridComboBoxColumn.ElementStyle>
+                                <DataGridComboBoxColumn.EditingElementStyle>
+                                    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                        <Setter Property="ItemsSource" Value="{Binding DataContext.BoxSizes, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                    </Style>
+                                </DataGridComboBoxColumn.EditingElementStyle>
+                            </DataGridComboBoxColumn>
                             <DataGridCheckBoxColumn Header="Aboard" Binding="{Binding Loaded}" Width="70"/>
                             <DataGridTemplateColumn Width="70">
                                 <DataGridTemplateColumn.CellTemplate>
