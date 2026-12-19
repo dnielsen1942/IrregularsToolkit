@@ -39,6 +39,7 @@ public sealed class AppSettings
     public MaydaySettings Mayday { get; set; } = new();
     public LiveFeedSettings Feed { get; set; } = new();
     public MiningSettings Mining { get; set; } = new();
+    public ExternalDataSettings ExternalData { get; set; } = new();
 
     /// <summary>Keybind per OCR feature (purpose → gesture, e.g. "mining.scan" → "Ctrl+Alt+M").</summary>
     public Dictionary<string, string> OcrFeatureKeys { get; set; } = new();
@@ -184,6 +185,12 @@ public sealed class LiveFeedSettings
     public string AccessCode { get; set; } = "";
 }
 /// <summary>Mining loadouts for the planner and break calculator.</summary>
+public sealed class ExternalDataSettings
+{
+    /// <summary>Fetch fresh prices, ships and equipment every time the app starts (saved copies are used offline).</summary>
+    public bool RefreshOnLaunch { get; set; } = true;
+}
+
 public sealed class MiningSettings
 {
     public List<Irregulars.Core.Mining.MiningLoadout> Loadouts { get; set; } = new();

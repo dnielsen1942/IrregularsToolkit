@@ -50,6 +50,7 @@ public sealed class PriceBook
     public IReadOnlyDictionary<int, UexCommodity> Commodities => _commodities;
     public DateTimeOffset? FetchedAt => _uex.PricesFetchedAt;
     public bool Stale => _uex.PricesStale;
+    public string? Error { get; private set; }
     public event Action? Updated;
 
     public async Task RefreshAsync(bool force = false)
@@ -58,8 +59,15 @@ public sealed class PriceBook
         {
             if (_terminals.All.Count == 0) await _terminals.LoadAsync();
             var commodities = await _uex.GetCommoditiesAsync(force);
-            _commodities = commodities.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+            if (commodities.Count > 0) _commodities = commodities.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
             var prices = await _uex.GetPricesAsync(force);
+            if (prices.Count == 0 && _rows.Count > 0)
+            {
+                Error = "UEX returned no prices; keeping the ones already loaded.";
+                Updated?.Invoke();
+                return;
+            }
+            Error = prices.Count == 0 ? "UEX returned no prices." : null;
             _rows = prices.Select(p =>
             {
                 var t = _terminals.Get(p.TerminalId);
@@ -84,6 +92,7 @@ public sealed class PriceBook
         }
         catch (Exception ex)
         {
+            Error = ex.Message;
             Log.Error("Price refresh failed", ex);
         }
         Updated?.Invoke();

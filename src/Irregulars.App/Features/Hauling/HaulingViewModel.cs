@@ -68,6 +68,12 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     public ObservableCollection<string> Warnings { get; } = new();
     public ObservableCollection<LegendRow> Legend { get; } = new();
     public IReadOnlyList<int> BoxSizes { get; } = new[] { 1, 2, 4, 8, 16, 24, 32 };
+    /// <summary>"All cargo", then "Before stop 1", "After stop 1"... for the loading diagram.</summary>
+    public ObservableCollection<string> HoldViews { get; } = new();
+
+    private RoutePlan? _plan;
+    private int _cap;
+    private bool _refillingViews;
 
     [ObservableProperty] private UexVehicle? _selectedShip;
     [ObservableProperty] private int _capacity;
@@ -77,6 +83,12 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     [ObservableProperty] private PackResult? _loadPlan;
     [ObservableProperty] private string? _packNote;
     [ObservableProperty] private string _newTitle = "";
+    [ObservableProperty] private int _holdView; // 0 = all cargo, 1 = before stop 1, k + 1 = after stop k
+
+    partial void OnHoldViewChanged(int value)
+    {
+        if (!_refillingViews && _plan is not null) BuildLoadPlan(_plan, _cap);
+    }
 
     partial void OnSelectedShipChanged(UexVehicle? value)
     {
@@ -185,6 +197,21 @@ public sealed partial class HaulingViewModel : FeatureViewModel
             ? "No undelivered cargo. Accept hauling contracts in game, or add cargo by hand below."
             : $"{plan.Stops.Count} stops · peak load {plan.PeakScu} SCU of {cap} · travel effort {plan.TotalEffort:0.#}";
 
+        // Keep the chosen hold view across re-plans when that stop still exists.
+        _refillingViews = true;
+        var keep = HoldView;
+        HoldViews.Clear();
+        HoldViews.Add("All cargo");
+        if (plan.Stops.Count > 0)
+        {
+            HoldViews.Add("Before stop 1");
+            for (var i = 1; i <= plan.Stops.Count; i++) HoldViews.Add($"After stop {i}: {plan.Stops[i - 1].Location}");
+        }
+        HoldView = keep < HoldViews.Count ? keep : 0;
+        _refillingViews = false;
+
+        _plan = plan;
+        _cap = cap;
         BuildLoadPlan(plan, cap);
     }
 
@@ -196,7 +223,10 @@ public sealed partial class HaulingViewModel : FeatureViewModel
             foreach (var a in plan.Stops[i].Actions.Where(a => !a.IsPickup))
                 stopOf[a.LineId] = i + 1;
 
-        var items = Lines.Where(l => !l.Done && stopOf.ContainsKey(l.Id))
+        // A chosen stop shows only what's aboard after it; "All cargo" packs every delivery together.
+        var afterStop = HoldView - 1;
+        var aboard = afterStop >= 0 ? plan.AboardAfter(afterStop) : null;
+        var items = Lines.Where(l => !l.Done && stopOf.ContainsKey(l.Id) && (aboard is null || aboard.Contains(l.Id)))
             .Select(l => new PackItem(l.Commodity, l.Remaining, l.MaxBox, stopOf[l.Id], l.Destination)).ToList();
 
         Legend.Clear();
@@ -206,7 +236,7 @@ public sealed partial class HaulingViewModel : FeatureViewModel
         if (items.Count == 0 || cap <= 0)
         {
             LoadPlan = null;
-            PackNote = null;
+            PackNote = aboard is not null && cap > 0 && plan.Stops.Count > 0 ? "Hold is empty at this point." : null;
             return;
         }
 
@@ -216,8 +246,8 @@ public sealed partial class HaulingViewModel : FeatureViewModel
         var notes = new List<string>();
         if (ship.Approximate) notes.Add(ship.Notes ?? "Grid layout is approximate; correct it in cargo_grids.json.");
         if (result.UnplacedScu > 0) notes.Add($"{result.UnplacedScu} SCU doesn't fit; split the run or use a bigger ship.");
-        if (plan.Stops.Any(s => s.Actions.Any(a => a.IsPickup)))
-            notes.Add("Shows the hold with everything aboard; cargo picked up mid-route goes in the matching colour's spots.");
+        if (aboard is null && plan.Stops.Any(s => s.Actions.Any(a => a.IsPickup)))
+            notes.Add("Shows the hold with everything aboard; cargo picked up mid-route goes in the matching colour's spots. Pick a stop above to see the hold at that point.");
         PackNote = string.Join(" ", notes);
     }
 }

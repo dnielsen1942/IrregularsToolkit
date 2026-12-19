@@ -210,9 +210,14 @@ public sealed class ContractTracker
             var m = rx.Match(text);
             if (!m.Success) continue;
             var commodity = m.Groups["commodity"].Value.Trim();
-            var line = c.Cargo.FirstOrDefault(l => l.Commodity.Equals(commodity, StringComparison.OrdinalIgnoreCase) && l.Origin is null)
+            var origin = m.Groups["origin"].Value.Trim();
+            // The same pick-up shows up again when it's completed: update that row (same commodity
+            // and origin), else fill a row that has no origin yet, and only then add one.
+            bool Same(CargoLine l) => l.Commodity.Equals(commodity, StringComparison.OrdinalIgnoreCase);
+            var line = c.Cargo.FirstOrDefault(l => Same(l) && string.Equals(l.Origin, origin, StringComparison.OrdinalIgnoreCase))
+                       ?? c.Cargo.FirstOrDefault(l => Same(l) && string.IsNullOrEmpty(l.Origin))
                        ?? AddLine(c, commodity);
-            line.Origin = m.Groups["origin"].Value.Trim();
+            line.Origin = origin;
             if (int.TryParse(m.Groups["total"].Value, out var t) && t > 0 && line.Scu == 0) line.Scu = t;
             if (completed) line.Loaded = true;
             return;

@@ -24,6 +24,22 @@ public sealed class RoutePlan
     public double TotalEffort { get; set; }
     public int PeakScu { get; set; }
     public List<string> Warnings { get; } = new();
+
+    /// <summary>
+    /// Ids of the cargo lines aboard after the given stop (1-based; 0 = before the first stop).
+    /// A line with no pick-up on the route is aboard from the start.
+    /// </summary>
+    public IReadOnlySet<string> AboardAfter(int stop)
+    {
+        var picked = new Dictionary<string, int>();
+        var dropped = new Dictionary<string, int>();
+        for (var i = 0; i < Stops.Count; i++)
+            foreach (var a in Stops[i].Actions)
+                (a.IsPickup ? picked : dropped)[a.LineId] = i + 1;
+
+        return dropped.Where(d => picked.GetValueOrDefault(d.Key) <= stop && d.Value > stop)
+            .Select(d => d.Key).ToHashSet();
+    }
 }
 
 /// <summary>

@@ -83,7 +83,12 @@
                 <!-- Loading plan -->
                 <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Loading plan"/>
+                        <DockPanel Margin="0,0,0,4">
+                            <ComboBox DockPanel.Dock="Right" Width="220" ItemsSource="{Binding HoldViews}"
+                                      SelectedIndex="{Binding HoldView}" AutomationProperties.Name="Show the hold"
+                                      ToolTip="All cargo packed together, or only what's aboard at a point on the route"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Loading plan" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <ItemsControl ItemsSource="{Binding Legend}" Margin="0,0,0,8">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:LegendRow}">

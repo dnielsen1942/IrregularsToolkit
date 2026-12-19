@@ -116,6 +116,15 @@ public partial class App : Application
         s.AddSingleton<MiningData>();
         s.AddSingleton<MiningEquipmentCatalog>();
         s.AddSingleton<RefineryJobStore>();
+
+        // Outside data the app keeps a copy of. To swap a provider, register its replacement here
+        // (see IExternalDataSource); Settings › Data sources and the Update buttons list whatever is registered.
+        s.AddSingleton<IExternalDataSource, UexTerminalsSource>();
+        s.AddSingleton<IExternalDataSource, UexShipsSource>();
+        s.AddSingleton<IExternalDataSource, UexPricesSource>();
+        s.AddSingleton<IExternalDataSource, WikiShipSpecsSource>();
+        s.AddSingleton<IExternalDataSource, WikiMiningEquipmentSource>();
+        s.AddSingleton<DataRefresher>();
         s.AddSingleton<GameTelemetryClient>();
         s.AddSingleton<MaydayMonitor>();
         s.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
@@ -140,11 +149,7 @@ public partial class App : Application
         var sp = _services!;
         try
         {
-            await Task.WhenAll(
-                sp.GetRequiredService<ShipCatalog>().LoadAsync(),
-                sp.GetRequiredService<TerminalDirectory>().LoadAsync(),
-                sp.GetRequiredService<MiningEquipmentCatalog>().LoadAsync());
-            await sp.GetRequiredService<PriceBook>().RefreshAsync();
+            await sp.GetRequiredService<DataRefresher>().StartupAsync();
         }
         catch (Exception ex)
         {

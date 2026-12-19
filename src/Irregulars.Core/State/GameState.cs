@@ -259,6 +259,14 @@ public sealed class GameState
 
             case EventTypes.LocationChanged:
                 var loc = e.Get("location");
+                // Telemetry is down (that case is above), so a newer log location beats the last live one.
+                // Live location takes over again when telemetry reconnects.
+                var dropLive = loc.Length > 0 && LiveLocation is not null;
+                if (dropLive)
+                {
+                    LiveLocation = null;
+                    LocationTime = e.Timestamp;
+                }
                 if (loc.Length > 0 && !string.Equals(loc, LocationCode, StringComparison.OrdinalIgnoreCase))
                 {
                     LocationCode = loc;
@@ -270,6 +278,7 @@ public sealed class GameState
                     }
                     Changed?.Invoke(StateArea.Location);
                 }
+                else if (dropLive) Changed?.Invoke(StateArea.Location);
                 break;
 
             case EventTypes.CoordinatesCaptured:
@@ -363,11 +372,22 @@ public sealed class GameState
         Changed?.Invoke(StateArea.Vehicle);
     }
 
+    /// <summary>
+    /// Whether a ship named in an event is the one you're in. When both entity IDs are known they
+    /// decide (another ship of the same model isn't yours); otherwise the model name is compared.
+    /// </summary>
+    public bool IsActiveVehicle(string? vehicleClass, string? vehicleId)
+    {
+        if (Vehicle is not { } v || string.IsNullOrEmpty(vehicleClass)) return false;
+        if (!string.IsNullOrEmpty(v.EntityId) && !string.IsNullOrEmpty(vehicleId)) return v.EntityId == vehicleId;
+        return Names.StripEntityId(vehicleClass) == v.BaseClass;
+    }
+
     private void OnVehicleDamaged(TelemetryEvent e)
     {
         var cls = e.Get("vehicle");
         int.TryParse(e.Get("to"), out var level);
-        var mine = Vehicle is not null && Names.StripEntityId(cls) == Vehicle.BaseClass;
+        var mine = IsActiveVehicle(cls, e.Get("vehicleId"));
         if (mine)
         {
             Vehicle!.DestroyLevel = level;

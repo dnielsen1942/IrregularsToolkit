@@ -32,7 +32,7 @@ public static partial class TerminalOcrParser
                 var m = PriceRx().Match(lines[j]);
                 if (m.Success && double.TryParse(m.Groups["v"].Value.Replace(",", ""), NumberStyles.Float,
                         CultureInfo.InvariantCulture, out var v))
-                    price = UnitScale(m.Groups["unit"].Value, v);
+                    price = UnitScale(m.Groups["unit"].Value, v) * PerScu(m.Groups["per"].Value);
             }
             if (price is > 0 && results.All(r => r.Commodity != hit.name))
                 results.Add(new OcrPrice(hit.name, price.Value, lines[i]));
@@ -40,7 +40,16 @@ public static partial class TerminalOcrParser
         return results;
     }
 
-    // Terminals show prices per SCU or per unit (cSCU); also "k"/"M" abbreviations.
+    // Everything is saved per SCU. 1 SCU = 100 cSCU = 1,000,000 µSCU, so a per-cSCU price is
+    // multiplied by 100. "Unit" is left as is: it isn't clear what a unit is.
+    private static double PerScu(string denominator) => denominator.ToLowerInvariant() switch
+    {
+        "cscu" => 100,
+        "uscu" or "µscu" => 1_000_000,
+        _ => 1
+    };
+
+    // "k"/"M" abbreviations.
     private static double UnitScale(string unit, double v) => unit.ToLowerInvariant() switch
     {
         "k" => v * 1_000,
@@ -48,6 +57,6 @@ public static partial class TerminalOcrParser
         _ => v
     };
 
-    [GeneratedRegex(@"[¤$]?\s*(?<v>\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?<unit>[kKmM])?\s*/\s*(?:SCU|Unit|uSCU|cSCU)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"[¤$]?\s*(?<v>\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?<unit>[kKmM])?\s*/\s*(?<per>SCU|Unit|uSCU|µSCU|cSCU)\b", RegexOptions.IgnoreCase)]
     private static partial Regex PriceRx();
 }

@@ -309,6 +309,13 @@
             </ScrollViewer>
         </TabItem>
 
+        <!-- ================= Data sources (UEX, wiki...) ================= -->
+        <TabItem Header="Data sources">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <local:DataSourcesPanel/>
+            </ScrollViewer>
+        </TabItem>
+
         <!-- ================= Data files ================= -->
         <TabItem Header="Data files">
             <ScrollViewer VerticalScrollBarVisibility="Auto">

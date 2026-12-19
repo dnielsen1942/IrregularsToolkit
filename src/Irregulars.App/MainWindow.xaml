@@ -110,6 +110,11 @@
                             </Style>
                         </Ellipse.Style>
                     </Ellipse>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Update data" Margin="12,0,0,0"
+                            Padding="8,0" Command="{Binding UpdateDataCommand}"
+                            ToolTip="Fetch fresh prices, ships and mining equipment (Settings › Data sources for details)"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding DataStatus}" Style="{StaticResource Note}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Visibility="{Binding DataStatus, Converter={StaticResource NotNullVis}}"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Shard, StringFormat=Shard {0}}" Style="{StaticResource Note}"
                                Visibility="{Binding Shard, Converter={StaticResource NotNullVis}}"/>
                     <TextBlock Text="{Binding LogStatus}" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>

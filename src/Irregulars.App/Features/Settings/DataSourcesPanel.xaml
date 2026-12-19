@@ -1,0 +1,47 @@
+<UserControl x:Class="Irregulars.App.Features.Settings.DataSourcesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Irregulars.App.Features.Settings"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance local:DataSourcesViewModel}">
+    <Border Style="{StaticResource Panel}" Margin="0,0,8,10">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Content="Update all now" Command="{Binding UpdateAllCommand}"/>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Outside data"/>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Summary}"/>
+                </StackPanel>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Prices, ships and equipment come from community sites. A copy is saved on this PC, so everything still works offline with the last copy."/>
+            <CheckBox Content="Update everything each time the app starts" IsChecked="{Binding RefreshOnLaunch}" Margin="0,0,0,12"/>
+
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:DataSourceRow}">
+                        <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Update" Style="{StaticResource GhostButton}"
+                                        Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"/>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Provider}" FontSize="{DynamicResource Font.Size.Small}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Value}"/>
+                                    <TextBlock Text="{Binding Status}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"
+                                               TextWrapping="Wrap" FontSize="{DynamicResource Font.Size.Small}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,10,0,0"
+                       Text="Ship specs are fetched one ship at a time when a page shows that ship, so updating them means each ship is fetched fresh the next time it's shown."/>
+        </StackPanel>
+    </Border>
+</UserControl>

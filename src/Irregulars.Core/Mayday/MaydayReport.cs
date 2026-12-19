@@ -72,7 +72,9 @@ public sealed class MaydayReport
         }
         else
         {
-            r.Location = state.LocationCode is null ? "" : state.LocationDisplay;
+            // Not live: whichever location is newest (the last live one, or a later Game.log one).
+            r.Location = state.LiveLocation is { } last ? last.Full
+                : state.LocationCode is null ? "" : state.LocationDisplay;
         }
         if (s?.Quantum is { State: "Traveling" or "Aligning", Destination: { } dest })
             r.Location += (r.Location.Length > 0 ? " " : "") + $"(in quantum to {dest})";

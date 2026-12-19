@@ -18,17 +18,26 @@ public sealed class TerminalDirectory
 
     public IReadOnlyList<UexTerminal> All => _terminals;
     public event Action? Updated;
+    public DateTimeOffset? FetchedAt => _uex.Fetched("terminals")?.At;
+    public bool Stale => _uex.Fetched("terminals")?.Stale ?? false;
+    public string? Error { get; private set; }
 
     public async Task LoadAsync(bool force = false)
     {
         try
         {
-            _terminals = (await _uex.GetTerminalsAsync(force)).ToList();
-            _byId = _terminals.ToDictionary(t => t.Id);
+            var list = (await _uex.GetTerminalsAsync(force)).ToList();
+            if (list.Count > 0 || _terminals.Count == 0)
+            {
+                _terminals = list;
+                _byId = _terminals.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+            }
+            Error = list.Count == 0 ? "UEX returned no terminals." : null;
             Updated?.Invoke();
         }
         catch (Exception ex)
         {
+            Error = ex.Message;
             Log.Error("Loading terminals failed", ex);
         }
     }

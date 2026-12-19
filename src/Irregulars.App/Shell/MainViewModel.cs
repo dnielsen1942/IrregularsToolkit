@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Irregulars.App.Modules;
+using Irregulars.Core.External;
 using Irregulars.Core.Settings;
 using Irregulars.Core.State;
 using Irregulars.Core.Telemetry;
@@ -22,16 +24,19 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly GameState _state;
     private readonly ActiveShip _ship;
     private readonly GameLogSource _log;
+    private readonly DataRefresher _data;
     private PlayerContext _lastContext = PlayerContext.OnFoot;
     private bool _updatingSeat;
 
-    public MainViewModel(ModuleRegistry registry, SettingsStore settings, GameState state, ActiveShip ship, GameLogSource log)
+    public MainViewModel(ModuleRegistry registry, SettingsStore settings, GameState state, ActiveShip ship, GameLogSource log,
+        DataRefresher data)
     {
         _registry = registry;
         _settings = settings;
         _state = state;
         _ship = ship;
         _log = log;
+        _data = data;
 
         BuildNav();
         var last = Nav.FirstOrDefault(n => n.Module.Id == settings.Current.LastModule) ?? Nav.FirstOrDefault();
@@ -41,6 +46,8 @@ public sealed partial class MainViewModel : ObservableObject
         state.Changed += _ => OnUi(RefreshStatus);
         ship.Changed += () => OnUi(OnShipChanged);
         log.StatusChanged += () => OnUi(RefreshStatus);
+        data.Changed += () => OnUi(RefreshDataStatus);
+        RefreshDataStatus();
         RefreshStatus();
     }
 
@@ -58,6 +65,20 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _logStatus = "";
     [ObservableProperty] private bool _logOk;
     [ObservableProperty] private string _contextText = "On foot";
+    [ObservableProperty] private string _dataStatus = "";
+
+    /// <summary>Status-bar button: fetch fresh prices, ships and equipment from every data source.</summary>
+    [RelayCommand] private Task UpdateData() => _data.RefreshAllAsync(force: true);
+
+    private void RefreshDataStatus()
+    {
+        var problems = _data.Sources.Count(s => s.Error is not null);
+        var offline = _data.Sources.Count(s => s.Stale);
+        DataStatus = _data.Busy is not null ? "Updating data…"
+            : problems > 0 ? $"Data: {problems} source(s) had a problem (Settings › Data sources)"
+            : offline > 0 ? "Data: offline, using saved copies"
+            : _data.LastRun is { } t ? $"Data updated {t.LocalDateTime:HH:mm}" : "";
+    }
 
     partial void OnSelectedNavChanged(NavEntry? value)
     {

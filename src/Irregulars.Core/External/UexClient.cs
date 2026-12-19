@@ -24,6 +24,12 @@ public sealed class UexClient
     public DateTimeOffset? PricesFetchedAt { get; private set; }
     public bool PricesStale { get; private set; }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTimeOffset At, bool Stale)> _fetched = new();
+
+    /// <summary>When a resource ("terminals", "vehicles"...) was last fetched, and whether that was a saved copy used offline.</summary>
+    public (DateTimeOffset At, bool Stale)? Fetched(string resource) =>
+        _fetched.TryGetValue(resource, out var f) ? f : null;
+
     public async Task<List<UexPrice>> GetPricesAsync(bool force = false, CancellationToken ct = default)
     {
         var r = await GetAsync<UexPrice>("commodities_prices_all", TimeSpan.FromMinutes(15), force, ct);
@@ -48,6 +54,7 @@ public sealed class UexClient
         var env = JsonSerializer.Deserialize<UexEnvelope<T>>(r.Json, Json.Options);
         if (env?.Status is not null && env.Status != "ok")
             Log.Warn($"UEX {resource}: status {env.Status} {env.Message}");
+        _fetched[resource] = (r.FetchedAt, r.Stale);
         return (env?.Data ?? new List<T>(), r.FetchedAt, r.Stale);
     }
 }

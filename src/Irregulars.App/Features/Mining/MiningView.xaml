@@ -303,7 +303,7 @@
                     </DockPanel>
                     <TextBlock Text="{Binding DataStatus}" TextWrapping="Wrap"/>
                     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"
-                               Text="Laser heads, modules and gadgets come from the Star Citizen Wiki's game data, refreshed daily. Ships and their hardpoints, and any per-item corrections, are in mining_equipment.json (Settings › Data files)."/>
+                               Text="Laser heads, modules and gadgets come from the Star Citizen Wiki's game data, updated each time the app starts (Settings › Data sources). Ships and their hardpoints, and any per-item corrections, are in mining_equipment.json (Settings › Data files)."/>
                 </StackPanel>
             </Border>
         </StackPanel>

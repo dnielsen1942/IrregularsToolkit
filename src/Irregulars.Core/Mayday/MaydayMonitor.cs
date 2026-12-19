@@ -64,7 +64,7 @@ public sealed class MaydayMonitor : IDisposable
 
             case EventTypes.VehicleDamaged:
                 // Game.log: your own ship going from intact to disabled (soft death) or destroyed.
-                var mine = _state.Vehicle is { } v && Names.StripEntityId(e.Get("vehicle")) == v.BaseClass;
+                var mine = _state.IsActiveVehicle(e.Get("vehicle"), e.Get("vehicleId"));
                 if (mine && int.TryParse(e.Get("to"), out var lvl) && lvl >= 1)
                     Fire(MaydayMetric.ShipDisabled, lvl >= 2 ? "Ship destroyed" : "Ship disabled");
                 break;

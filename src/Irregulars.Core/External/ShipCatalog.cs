@@ -39,21 +39,38 @@ public sealed class ShipCatalog
     public IReadOnlyList<UexVehicle> Vehicles => _vehicles;
     public bool Loaded => _vehicles.Count > 0;
     public event Action? Updated;
+    public DateTimeOffset? FetchedAt => _uex.Fetched("vehicles")?.At;
+    public bool Stale => _uex.Fetched("vehicles")?.Stale ?? false;
+    public string? Error { get; private set; }
+
+    /// <summary>When wiki specs were last marked for re-fetching (each ship is fetched again when next shown).</summary>
+    public DateTimeOffset? SpecsRefreshedAt { get; private set; }
 
     public async Task LoadAsync(bool force = false)
     {
         try
         {
-            _vehicles = (await _uex.GetVehiclesAsync(force))
+            var list = (await _uex.GetVehiclesAsync(force))
                 .Where(v => v.IsConcept != 1)
                 .OrderBy(v => v.Label)
                 .ToList();
+            if (list.Count > 0 || _vehicles.Count == 0) _vehicles = list;
+            Error = list.Count == 0 ? "UEX returned no ships." : null;
             Updated?.Invoke();
         }
         catch (Exception ex)
         {
+            Error = ex.Message;
             Log.Error("Loading vehicles failed", ex);
         }
+    }
+
+    /// <summary>Forget the specs already read, so each ship's are fetched fresh from the wiki next time.</summary>
+    public void RefreshSpecs()
+    {
+        lock (_specs) _specs.Clear();
+        SpecsRefreshedAt = DateTimeOffset.Now;
+        Updated?.Invoke();
     }
 
     /// <summary>Match an engine class name ("DRAK_Cutlass_Black_12345") or free text to a vehicle.</summary>
@@ -97,7 +114,10 @@ public sealed class ShipCatalog
         try
         {
             var name = Uri.EscapeDataString(v.Name ?? v.NameFull ?? "");
-            var r = await _cache.GetAsync(WikiUrl + name + "?locale=en_EN", TimeSpan.FromDays(7));
+            // A saved copy older than the last "refresh specs" is fetched again.
+            var maxAge = TimeSpan.FromDays(7);
+            if (SpecsRefreshedAt is { } since && DateTimeOffset.Now - since < maxAge) maxAge = DateTimeOffset.Now - since;
+            var r = await _cache.GetAsync(WikiUrl + name + "?locale=en_EN", maxAge);
             var root = JsonNode.Parse(r.Json);
             var data = root?["data"] ?? root;
             if (data is not null) spec.Specs.AddRange(ExtractSpecs(data));

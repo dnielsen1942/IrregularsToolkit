@@ -32,14 +32,28 @@ dotnet publish src/Irregulars.App -c Release -r win-x64 --self-contained -o publ
 | `Game.log` (LIVE folder) | Login, shard, location, ship entered/left, deaths & kills, vehicle damage, contracts & objectives, some purchases | Parsed by rules in `data/log_rules.json`. Rules marked `"verified": false` still need checking against a current log. |
 | OCR (Windows built-in engine) | Anything on screen: mining scan panel, radar signal, salvage scan, terminal prices, HUD shield/hull/speed | You draw the boxes in **Settings → Screen reading** and give each a *purpose*. Run the game Borderless/Windowed. |
 | Clipboard | Exact coordinates from `/showlocation` | Automatic. |
-| UEX API | Commodity prices, terminals, ships (cargo, roles) | Cached on disk; works offline from the cache. |
-| Star Citizen Wiki API | Ship performance and defence figures; mining laser heads, modules and gadgets | Best effort for ships. Mining equipment is refreshed daily and cached; the game version it reflects is shown on the Mining › Loadout tab. |
+| UEX API (official, v2.0) | Commodity prices, terminals, ships (cargo, roles) | Read endpoints of `api.uexcorp.space/2.0`, no scraping. An optional UEX token goes in Settings. Updated at launch; saved on disk and used offline. |
+| Star Citizen Wiki API | Ship performance and defence figures; mining laser heads, modules and gadgets | Best effort for ships, fetched per ship when shown. Mining equipment is updated at launch; the game version it reflects is shown on the Mining › Loadout tab. |
 | RSI website | Organization and enlisted date for your handle | Optional (Settings). |
 
 Without live telemetry (game closed, telemetry off, or before 5.0), shield/hull, speed, fuel and
 health only come from OCR of the HUD. The telemetry schema files and CIG's licence are in
 `src/Irregulars.Core/Telemetry/Live/proto/`. Irregulars Toolkit is an unofficial fan tool, not
 affiliated with Cloud Imperium Games, and must stay free to use under that licence.
+
+### Updating outside data
+
+UEX and wiki data are fetched fresh every time the app starts (turn that off in **Settings › Data
+sources** to reuse recent saved copies instead). **Update data** in the status bar fetches
+everything again; **Settings › Data sources** shows each source's last update, any problem, and an
+Update button per source. Without a connection the last saved copy is used and marked as offline.
+
+**Swapping a source.** Each kind of outside data is an `IExternalDataSource`
+(`src/Irregulars.Core/External/ExternalData.cs`), registered in `App.xaml.cs`. To take, say, ship
+specs from a different site: write a class that fetches and reads that site's format, wrap it in an
+`IExternalDataSource`, and register it in place of `WikiShipSpecsSource`. The refresher, the Data
+sources tab and the Update buttons pick it up without other changes. Check the new site's terms of
+use first.
 
 **Where Trading gets prices:** UEX (all terminals, refreshed every 15 minutes) *and* prices you read
 off an in-game commodity terminal (Trading › Capture, or its keybind, using the `trading.terminal`
@@ -121,7 +135,7 @@ src/Irregulars.Core      Logic only, no UI. Unit-tested.
   Trading/               Price book, trade finder, terminal OCR parser
   Mining/                Signature classifier, scan parser, equipment catalog, break calculator
   Refinery/              Refinery jobs (saved with finish times) and work-order OCR parser
-  External/              UEX client, ship catalog, terminal directory, HTTP cache
+  External/              UEX client, ship catalog, terminal directory, HTTP cache, data sources + refresher
   Storage/               SQLite journal, ledger, observed prices
 src/Irregulars.App       WPF desktop app
   Theme/                 Palette presets + all control styles (customisable)
