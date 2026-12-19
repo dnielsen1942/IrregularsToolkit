@@ -20,7 +20,7 @@ public sealed class JournalRecorder : IDisposable
     public JournalRecorder(EventBus bus, Database db)
     {
         _db = db;
-        _sub = bus.Subscribe(e => _queue.Writer.TryWrite(e), e => e.Type != EventTypes.OcrRead);
+        _sub = bus.Subscribe(e => _queue.Writer.TryWrite(e), e => e.Type is not (EventTypes.OcrRead or EventTypes.ObjectiveMarker));
         _worker = Task.Run(WorkAsync);
     }
 

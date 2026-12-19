@@ -65,6 +65,9 @@ public partial class App : Application
         var live = _services.GetRequiredService<GameTelemetryClient>();
         var state = _services.GetRequiredService<GameState>();
         live.Updated += state.ApplyLive;
+        // The tracked contract's objective fills in cargo Game.log didn't log (cheap: only acts when it changes).
+        var tracker = _services.GetRequiredService<ContractTracker>();
+        live.Updated += snap => tracker.ApplyTracked(snap.Player?.TrackedContract);
         _services.GetRequiredService<MaydayService>();
 
         // Refinery jobs are tracked even when the Refinery page is hidden or closed.

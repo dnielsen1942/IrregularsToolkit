@@ -243,6 +243,125 @@ public sealed partial class MiningLoadoutViewModel : ObservableObject
 
     [RelayCommand] private Task RefreshData() => Catalog.LoadAsync(force: true);
 
+    // ---------- Reading the fitted lasers from live telemetry ----------
+
+    private string? _detectedKey;
+    private string? _detectedShip;
+    private List<string> _detectedHeads = new();
+
+    /// <summary>What was read from the game in a mining seat; null when nothing to show.</summary>
+    [ObservableProperty] private string? _detectedText;
+    [ObservableProperty] private string _detectedTone = "info";
+    [ObservableProperty] private bool _canSaveDetected;
+    [ObservableProperty] private string _detectedName = "";
+
+    /// <summary>
+    /// Called with each live telemetry snapshot (about once a second). In a mining seat the weapons frame lists
+    /// the fitted mining lasers by name: a saved loadout with the same ship and lasers is selected, otherwise
+    /// the page offers to save it. Modules and gadgets aren't in the telemetry.
+    /// </summary>
+    public void OnLive(Irregulars.Core.Telemetry.Live.LiveSnapshot snap)
+    {
+        if (!snap.IsLive || !string.Equals(snap.Player?.OperatorMode, "Mining", StringComparison.OrdinalIgnoreCase)) return;
+        var names = snap.Weapons?.Select(w => w.Name).ToList() ?? new List<string>();
+        if (names.Count == 0 || !Catalog.Loaded) return;
+
+        var ship = MatchShip(snap.Ship?.Name, snap.Ship?.ClassName);
+        var heads = names.Select(MatchHead).ToList();
+        var key = (ship ?? "?") + "|" + string.Join("|", names);
+        if (key == _detectedKey) return;
+        _detectedKey = key;
+
+        var unknown = names.Where((n, i) => heads[i] is null).ToList();
+        if (unknown.Count == names.Count)
+        {
+            CanSaveDetected = false;
+            DetectedTone = "warn";
+            DetectedText = $"In a mining seat, but the fitted laser{(names.Count == 1 ? "" : "s")} ({string.Join(", ", names)}) " +
+                           "aren't in the equipment data yet. Refresh the data on this tab, or set the loadout by hand.";
+            return;
+        }
+        _detectedShip = ship;
+        _detectedHeads = heads.Where(h => h is not null).Select(h => h!).ToList();
+        var desc = $"{ship ?? "your ship"}: " + string.Join(", ", _detectedHeads.GroupBy(h => h)
+            .Select(g => (g.Count() > 1 ? $"{g.Count()}× " : "") + (Catalog.Head(g.Key)?.Short ?? g.Key)));
+        var extra = unknown.Count > 0 ? $" Not recognised: {string.Join(", ", unknown)}." : "";
+
+        var match = Loadouts.FirstOrDefault(l => (ship is null || string.Equals(l.Ship, ship, StringComparison.OrdinalIgnoreCase)) &&
+            l.Lasers.Select(x => x.Head).OrderBy(x => x).SequenceEqual(_detectedHeads.OrderBy(x => x), StringComparer.OrdinalIgnoreCase));
+        if (match is not null)
+        {
+            if (!ReferenceEquals(Selected, match)) Selected = match;
+            CanSaveDetected = false;
+            DetectedTone = "good";
+            DetectedText = $"Read from the game in {desc}. Matches your loadout \"{match.Name}\", now in use.{extra}";
+            return;
+        }
+        CanSaveDetected = true;
+        DetectedTone = "info";
+        DetectedName = $"{ship ?? Selected?.Ship ?? "Mining"} - {string.Join(" + ", _detectedHeads.Distinct().Select(h => Catalog.Head(h)?.Short ?? h))}";
+        DetectedText = $"Read from the game in {desc}. Save it as a loadout, or update the one in use. " +
+                       $"Modules and gadgets aren't in the game's telemetry, so add those after.{extra}";
+    }
+
+    /// <summary>Saves what was read as a new loadout and uses it.</summary>
+    [RelayCommand]
+    private void SaveDetected()
+    {
+        if (_detectedHeads.Count == 0) return;
+        var l = new MiningLoadout
+        {
+            Name = string.IsNullOrWhiteSpace(DetectedName) ? "Detected loadout" : DetectedName.Trim(),
+            Ship = _detectedShip ?? Selected?.Ship ?? "Prospector",
+            Lasers = _detectedHeads.Select(h => new LaserSetup { Head = h }).ToList()
+        };
+        _settings.Current.Mining.Loadouts.Add(l);
+        Loadouts.Add(l);
+        Selected = l;
+        CanSaveDetected = false;
+        DetectedTone = "good";
+        DetectedText = $"Saved as \"{l.Name}\" and now in use. Add its modules on the Loadout tab.";
+    }
+
+    /// <summary>Puts the lasers that were read into the loadout in use, keeping modules where the laser didn't change.</summary>
+    [RelayCommand]
+    private void UpdateWithDetected()
+    {
+        if (Selected is null || _detectedHeads.Count == 0) return;
+        var old = Selected.Lasers;
+        Selected.Ship = _detectedShip ?? Selected.Ship;
+        Selected.Lasers = _detectedHeads.Select((h, i) =>
+            i < old.Count && string.Equals(old[i].Head, h, StringComparison.OrdinalIgnoreCase) ? old[i] : new LaserSetup { Head = h }).ToList();
+        Rebuild();
+        Save();
+        CanSaveDetected = false;
+        DetectedTone = "good";
+        DetectedText = $"\"{Selected.Name}\" updated with the lasers read from the game.";
+    }
+
+    [RelayCommand] private void DismissDetected() { DetectedText = null; CanSaveDetected = false; }
+
+    private static string Key(string s) =>
+        new string(s.Replace("Mining Laser", "", StringComparison.OrdinalIgnoreCase).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+    /// <summary>Telemetry display name → catalog laser name: exact first, else the longest catalog name it contains.</summary>
+    private string? MatchHead(string name)
+    {
+        var k = Key(name);
+        if (k.Length == 0) return null;
+        var exact = Catalog.Heads.FirstOrDefault(h => Key(h.Name) == k);
+        if (exact is not null) return exact.Name;
+        return Catalog.Heads.Where(h => Key(h.Name).Length > 2 && k.Contains(Key(h.Name)))
+            .OrderByDescending(h => Key(h.Name).Length).FirstOrDefault()?.Name;
+    }
+
+    private string? MatchShip(string? name, string? className)
+    {
+        var hay = Key((name ?? "") + " " + (className ?? ""));
+        return Catalog.Settings.Ships.Where(s => !s.Name.StartsWith("Custom", StringComparison.OrdinalIgnoreCase) && Key(s.Name).Length > 2 && hay.Contains(Key(s.Name)))
+            .OrderByDescending(s => s.Name.Length).FirstOrDefault()?.Name;
+    }
+
     /// <summary>Catalog reloaded (startup fetch, refresh, or data file edit).</summary>
     public void OnCatalogUpdated()
     {

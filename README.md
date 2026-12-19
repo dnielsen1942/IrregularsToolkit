@@ -68,6 +68,11 @@ per hardpoint, modules in the head's slots (active modules count only when ticke
 gadget. Heads, modules and gadgets come from the Star Citizen Wiki; ships, hardpoints and any
 per-item correction are in `mining_equipment.json`.
 
+With 5.0 telemetry, sitting in a mining seat reads the fitted laser heads (the telemetry lists the
+seat's weapons by name). A saved loadout with the same ship and lasers is selected automatically;
+otherwise the page offers to save it as a new loadout or put the lasers into the one in use.
+Modules and gadgets aren't in the telemetry, so add those by hand. Not yet confirmed in the live game.
+
 **Mining › Scan & break** fills the rock's mass, resistance and instability from each scan (or type
 them) and says whether the active loadout can break it, using the community model from mort13's
 Breakability Chart (MIT): *power needed = mass × 0.2 ÷ (1 − effective resistance)*, where every
@@ -80,6 +85,22 @@ Two things to check once 5.0 is live:
   3,900 vs 3,150 MW). Game data is used; set `"powerSource": "description"` in
   `mining_equipment.json` to switch, or correct one item under `overrides`.
 * **The 0.2 constant** (`massCoefficient`) comes from community testing on earlier patches.
+
+## Hauling contracts
+
+Contracts come from Game.log. The game doesn't always log a contract's objective text (e.g. a second
+contract accepted straight after the first), but it does log a marker for every pick-up and drop-off,
+so every accepted hauling contract appears on the page, and one with no cargo details says so. Ways
+to fill it in:
+
+* **Track it in the mobiGlas** (5.0 telemetry): the tracked contract's current objective is read
+  like a logged one.
+* **Rescan contracts** reads Game.log and the last two days of log backups again. Contracts are
+  matched by mission id, so nothing is doubled and removed or finished ones stay that way.
+* **Add cargo** on the contract's row, or **Add contract by hand** for one the log never had.
+
+All active contracts are planned as one route; when one completes, the page says so and names the
+next stop. Objective ids keep identical-looking drop-offs ("32 SCU to Pyro System" twice) separate.
 
 ## Refinery
 
@@ -180,7 +201,8 @@ purpose in Settings, and listen for `EventTypes.OcrRead` where `e.Get("purpose")
 * **A log event stopped working**: copy a line from Game.log into **Settings → Game log → Log rule
   tester**, then edit the rule via **Settings → Data files → log_rules.json**. It reloads as you save.
   Add the line to `tests/Irregulars.Core.Tests/LogRuleTests.cs` so it stays fixed.
-* **See what a whole session's log produces**: point the smoke test at any log from
+* **See what a whole session's log produces** (events, then the contracts the Hauling page would
+  show): point the smoke test at any log from
   `StarCitizen\LIVE\logbackups` to see a count of every recognised event type:
   ```powershell
   $env:IRREGULARS_SAMPLE_LOG = "C:\Program Files\Roberts Space Industries\StarCitizen\LIVE\logbackups\<file>.log"

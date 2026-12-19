@@ -12,11 +12,39 @@ public sealed class Contract
     public DateTimeOffset? Ended { get; set; }
     public ContractStatus Status { get; set; } = ContractStatus.Active;
     public bool Manual { get; set; }
+
+    /// <summary>Removed by the user. Kept (hidden) so a log rescan doesn't bring it back.</summary>
+    public bool Dismissed { get; set; }
+
+    /// <summary>The game's mission generator, e.g. "Covalex_Hauling" (from objective markers).</summary>
+    public string? Generator { get; set; }
     public decimal? Reward { get; set; }
     public List<Objective> Objectives { get; set; } = new();
     public List<CargoLine> Cargo { get; set; } = new();
 
-    public ContractKind Kind => Classify(Title, Cargo.Count > 0);
+    /// <summary>
+    /// Objective ids the game placed markers for ("pickup_…", "dropoff_…"). Game.log always logs these,
+    /// even when it skips the objective text, so they show how many stops a contract has.
+    /// </summary>
+    public List<string> Markers { get; set; } = new();
+
+    public int PickupCount => Markers.Count(m => m.StartsWith("pickup", StringComparison.OrdinalIgnoreCase));
+    public int DropoffCount => Markers.Count(m => m.StartsWith("dropoff", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>True when at least one cargo line has where it goes, so the planner can route it.</summary>
+    public bool HasRoutableCargo => Cargo.Any(l => !l.Done && l.Destination.Length > 0);
+
+    /// <summary>"2 pick-ups and 1 drop-off" from the markers, or null when none were logged.</summary>
+    public string? StopsText => Markers.Count == 0 ? null
+        : $"{PickupCount} pick-up{(PickupCount == 1 ? "" : "s")} and {DropoffCount} drop-off{(DropoffCount == 1 ? "" : "s")}";
+
+    public ContractKind Kind =>
+        Generator is { } g && (g.Contains("Hauling", StringComparison.OrdinalIgnoreCase) || g.Contains("Cargo", StringComparison.OrdinalIgnoreCase))
+            ? ContractKind.Hauling
+            : Classify(Title, Cargo.Count > 0);
+
+    /// <summary>Belongs on the Hauling page: a hauling contract, or anything with cargo or drop-offs.</summary>
+    public bool IsHaul => Kind == ContractKind.Hauling || Cargo.Count > 0 || DropoffCount > 0;
 
     public static ContractKind Classify(string title, bool hasCargo)
     {
@@ -55,6 +83,9 @@ public sealed class CargoLine : System.ComponentModel.INotifyPropertyChanged
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public string ContractId { get; set; } = "";
+
+    /// <summary>The game's objective id this line came from, so identical-looking objectives stay separate.</summary>
+    public string? ObjectiveId { get; set; }
 
     public string Commodity { get => _commodity; set => Set(ref _commodity, value); }
     public int Scu { get => _scu; set => Set(ref _scu, value); }

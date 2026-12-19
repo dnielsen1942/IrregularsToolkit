@@ -192,7 +192,7 @@
       "type": "ObjectiveAdded",
       "category": "Mission",
       "contains": "New Objective",
-      "pattern": "Added notification \"New Objective:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "pattern": "Added notification \"New Objective:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?(?:.*?ObjectiveId: \\[(?<objectiveId>[^\\]]*)\\])?",
       "summary": "Objective: {text}"
     },
     {
@@ -200,8 +200,17 @@
       "type": "ObjectiveCompleted",
       "category": "Mission",
       "contains": "Objective Complete",
-      "pattern": "Added notification \"Objective Complete:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?",
+      "pattern": "Added notification \"Objective Complete:\\s*(?<text>.*?)\\s*:?\\s*(?:\"|$)(?:.*?MissionId: \\[(?<missionId>[^\\]]*)\\])?(?:.*?ObjectiveId: \\[(?<objectiveId>[^\\]]*)\\])?",
       "summary": "Objective done: {text}"
+    },
+    {
+      "id": "mission.objective.marker",
+      "type": "ObjectiveMarker",
+      "category": "Mission",
+      "contains": "CreateMarker",
+      "pattern": "Creating objective marker: missionId \\[(?<missionId>[^\\]]*)\\], generator name \\[(?<generator>[^\\]]*)\\], contract \\[(?<contract>[^\\]]*)\\].*?objectiveId \\[(?<objectiveId>[^\\]]*)\\]",
+      "summary": "Marker {objectiveId}",
+      "notes": "Logged for every pick-up and drop-off of a contract, even when the objective text isn't. Kept out of the journal."
     },
 
     // ---------- Economy ----------

@@ -36,10 +36,23 @@ public sealed partial class MiningViewModel : FeatureViewModel
     private readonly MiningEquipmentCatalog _catalog;
 
     public MiningViewModel(SignatureClassifier classifier, MiningData data, PriceBook prices, OcrScheduler ocr,
-        TerminalDirectory terminals, GameState state, EventBus bus, MiningEquipmentCatalog catalog, SettingsStore settings)
+        TerminalDirectory terminals, GameState state, EventBus bus, MiningEquipmentCatalog catalog, SettingsStore settings,
+        Irregulars.Core.Telemetry.Live.GameTelemetryClient live)
     {
         _catalog = catalog;
         Loadout = new MiningLoadoutViewModel(catalog, settings);
+
+        // In a mining seat, read the fitted lasers from live telemetry (checked about once a second).
+        var lastLive = DateTimeOffset.MinValue;
+        Action<Irregulars.Core.Telemetry.Live.LiveSnapshot> onLive = snap =>
+        {
+            var now = DateTimeOffset.Now;
+            if (now - lastLive < TimeSpan.FromSeconds(1)) return;
+            lastLive = now;
+            OnUi(() => Loadout.OnLive(snap));
+        };
+        live.Updated += onLive;
+        OnCleanup(() => live.Updated -= onLive);
         Loadout.Changed += Recalculate;
         Action onCatalog = () => OnUi(Loadout.OnCatalogUpdated);
         catalog.Updated += onCatalog;

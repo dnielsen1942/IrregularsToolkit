@@ -74,6 +74,56 @@ public sealed class GameLogSource : IDisposable
     /// <summary>Parse a line with the current rules without publishing anything (for the rule tester).</summary>
     public List<TelemetryEvent> TestParse(string line) => _engine.Parse(line, false).ToList();
 
+    /// <summary>
+    /// Game.log plus the backups the game made in the last <paramref name="within"/> (oldest first), for a rescan.
+    /// </summary>
+    public IReadOnlyList<string> RecentLogFiles(TimeSpan within)
+    {
+        var files = new List<string>();
+        if (LogPath is null) return files;
+        var cutoff = DateTime.Now - within;
+        var backups = Path.Combine(Path.GetDirectoryName(LogPath) ?? "", "logbackups");
+        try
+        {
+            if (Directory.Exists(backups))
+                files.AddRange(new DirectoryInfo(backups).EnumerateFiles("Game*.log")
+                    .Where(f => f.LastWriteTime >= cutoff).OrderBy(f => f.LastWriteTime).Select(f => f.FullName));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not list log backups: {ex.Message}");
+        }
+        if (File.Exists(LogPath)) files.Add(LogPath);
+        return files;
+    }
+
+    /// <summary>
+    /// Reads whole log files again with the current rules and returns the events that pass
+    /// <paramref name="keep"/>, without publishing them. The file is opened shared, so the game can keep writing.
+    /// </summary>
+    public List<TelemetryEvent> ReadEvents(IEnumerable<string> files, Func<string, bool> keep)
+    {
+        var engine = new LogRuleEngine();
+        engine.Load(_data.Load<LogRuleSet>(RulesFile));
+        var list = new List<TelemetryEvent>();
+        foreach (var file in files)
+        {
+            try
+            {
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(fs);
+                while (reader.ReadLine() is { } line)
+                    foreach (var e in engine.Parse(line, true))
+                        if (keep(e.Type)) list.Add(e);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Could not read {Path.GetFileName(file)}: {ex.Message}");
+            }
+        }
+        return list;
+    }
+
     /// <summary>Feed a line by hand (tests, or pasting a log excerpt in the debug console).</summary>
     public void Inject(string line, bool replay = false) => OnLine(line, replay);
 

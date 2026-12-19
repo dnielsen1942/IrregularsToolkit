@@ -37,6 +37,12 @@ public sealed record LiveLocation(
     public string Full => Hierarchy.Count == 0 ? "Unknown" : string.Join(" › ", Hierarchy);
 }
 
+/// <summary>
+/// One weapon of the seat you're in, from the weapons frame (only sent while you have weapon controls).
+/// In a mining seat these are the mining lasers. Modules and gadgets aren't in the telemetry.
+/// </summary>
+public sealed record LiveWeapon(string Name, bool Powered, bool Ready, bool InPreset);
+
 public sealed record LiveContract(
     string Id,
     string Title,
@@ -107,7 +113,8 @@ public sealed record LiveSnapshot(
     DateTimeOffset? LastFrame,
     PlayerVitals? Player,
     ShipStatus? Ship,
-    GameInfo? Game)
+    GameInfo? Game,
+    IReadOnlyList<LiveWeapon>? Weapons = null)
 {
     public static readonly LiveSnapshot Empty = new(LiveStatus.Waiting, null, null, null, null);
 

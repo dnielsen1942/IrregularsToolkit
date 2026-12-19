@@ -29,6 +29,9 @@ public sealed partial class GridEdit : ObservableObject
 }
 public sealed record LegendRow(string Text, Brush Color);
 
+/// <summary>A contract on the Hauling page, with what the planner knows about it.</summary>
+public sealed record HaulContractRow(Contract Contract, string Title, string Detail, string Tone, bool NeedsDetails, bool IsNext);
+
 public sealed partial class HaulingViewModel : FeatureViewModel
 {
     private readonly ContractTracker _contracts;
@@ -38,12 +41,15 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     private readonly CargoGridLibrary _grids;
     private readonly GameState _state;
     private readonly SettingsStore _settings;
+    private readonly Irregulars.Core.Telemetry.GameLogSource _log;
     private readonly Action _replan;
+    private HashSet<string> _activeIds = new();
     private bool _loading;
 
     public HaulingViewModel(ContractTracker contracts, ShipCatalog ships, ActiveShip active, TerminalDirectory terminals,
-        CargoGridLibrary grids, GameState state, SettingsStore settings)
+        CargoGridLibrary grids, GameState state, SettingsStore settings, Irregulars.Core.Telemetry.GameLogSource log)
     {
+        _log = log;
         _contracts = contracts;
         _ships = ships;
         _active = active;
@@ -77,7 +83,7 @@ public sealed partial class HaulingViewModel : FeatureViewModel
 
     public ObservableCollection<UexVehicle> Ships { get; } = new();
     public ObservableCollection<CargoLine> Lines { get; } = new();
-    public ObservableCollection<Contract> Contracts { get; } = new();
+    public ObservableCollection<HaulContractRow> Contracts { get; } = new();
     public ObservableCollection<StopRow> Stops { get; } = new();
     /// <summary>Stops ticked off this session, newest last, with what each changed so they can be undone.</summary>
     public ObservableCollection<DoneStopRow> DoneStops { get; } = new();
@@ -102,6 +108,17 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     [ObservableProperty] private PackResult? _loadPlan;
     [ObservableProperty] private string? _packNote;
     [ObservableProperty] private string _newTitle = "";
+    [ObservableProperty] private string _newCommodity = "";
+    [ObservableProperty] private int _newScu;
+    [ObservableProperty] private string _newFrom = "";
+    [ObservableProperty] private string _newTo = "";
+    [ObservableProperty] private int _newMaxBox = 32;
+    [ObservableProperty] private string? _addNote;
+    [ObservableProperty] private bool _showAddForm;
+    [ObservableProperty] private bool _rescanning;
+    [ObservableProperty] private string? _rescanText;
+    /// <summary>"X complete. Next stop: ..." after a contract finishes.</summary>
+    [ObservableProperty] private string? _nextUp;
     [ObservableProperty] private int _holdView; // 0 = all cargo, 1 = before stop 1, k + 1 = after stop k
     [ObservableProperty] private double _routeProgress;
     [ObservableProperty] private string _progressText = "";
@@ -242,21 +259,74 @@ public sealed partial class HaulingViewModel : FeatureViewModel
         _contracts.Touch();
     }
 
+    [RelayCommand] private void ToggleAddForm() { ShowAddForm = !ShowAddForm; AddNote = null; }
+
+    /// <summary>Adds a contract by hand from the form: one cargo line (more can be added to it after).</summary>
     [RelayCommand]
     private void AddContract()
     {
-        var c = _contracts.AddManual(string.IsNullOrWhiteSpace(NewTitle) ? "Manual haul" : NewTitle.Trim());
-        c.Cargo.Add(new CargoLine { ContractId = c.Id, Commodity = "Commodity", Scu = 1, MaxBox = 32 });
-        NewTitle = "";
+        if (string.IsNullOrWhiteSpace(NewCommodity) || NewScu <= 0 || string.IsNullOrWhiteSpace(NewTo))
+        {
+            AddNote = "Fill in at least the commodity, SCU and where it goes.";
+            return;
+        }
+        var c = _contracts.AddManual(string.IsNullOrWhiteSpace(NewTitle) ? $"{NewCommodity.Trim()} to {NewTo.Trim()}" : NewTitle.Trim());
+        c.Cargo.Add(new CargoLine
+        {
+            ContractId = c.Id,
+            Commodity = NewCommodity.Trim(),
+            Scu = NewScu,
+            Origin = string.IsNullOrWhiteSpace(NewFrom) ? null : NewFrom.Trim(),
+            Destination = NewTo.Trim(),
+            MaxBox = BoxSizes.Where(b => b <= Math.Max(1, NewMaxBox)).DefaultIfEmpty(1).Max()
+        });
+        NewTitle = NewCommodity = NewFrom = NewTo = "";
+        NewScu = 0;
+        AddNote = $"Added \"{c.Title}\". The route now includes it.";
         _contracts.Touch();
     }
 
+    /// <summary>Adds a blank cargo line to a contract (the one on that row, else the newest).</summary>
     [RelayCommand]
     private void AddLine(Contract? c)
     {
-        c ??= _contracts.Active.LastOrDefault() ?? _contracts.AddManual("Manual haul");
+        c ??= _contracts.Active.LastOrDefault(x => x.IsHaul) ?? _contracts.AddManual("Manual haul");
         c.Cargo.Add(new CargoLine { ContractId = c.Id, Commodity = "Commodity", Scu = 1 });
         _contracts.Touch();
+    }
+
+    /// <summary>Reads Game.log (and the last two days of backups) again for contracts the app missed.</summary>
+    [RelayCommand]
+    private async Task Rescan()
+    {
+        if (Rescanning) return;
+        Rescanning = true;
+        RescanText = "Reading Game.log…";
+        try
+        {
+            var files = _log.RecentLogFiles(TimeSpan.FromDays(2));
+            if (files.Count == 0)
+            {
+                RescanText = "Game.log wasn't found. Set its location in Settings > Game log.";
+                return;
+            }
+            var events = await Task.Run(() => _log.ReadEvents(files, ContractTracker.Handles));
+            var r = _contracts.Rescan(events);
+            var missing = _contracts.Active.Count(c => c.IsHaul && !c.HasRoutableCargo);
+            RescanText = $"Read {files.Count} log file{(files.Count == 1 ? "" : "s")}: " +
+                         (r.ContractsAdded == 0 && r.LinesAdded == 0
+                             ? "nothing new."
+                             : $"{r.ContractsAdded} contract{(r.ContractsAdded == 1 ? "" : "s")} and {r.LinesAdded} cargo line{(r.LinesAdded == 1 ? "" : "s")} added.") +
+                         (missing > 0 ? $" {missing} still {(missing == 1 ? "has" : "have")} no cargo details: the game didn't log them. Track {(missing == 1 ? "it" : "each")} in the mobiGlas, or add the cargo by hand." : "");
+        }
+        catch (Exception ex)
+        {
+            RescanText = "Rescan failed: " + ex.Message;
+        }
+        finally
+        {
+            Rescanning = false;
+        }
     }
 
     [RelayCommand]
@@ -283,9 +353,7 @@ public sealed partial class HaulingViewModel : FeatureViewModel
 
     private void Replan()
     {
-        var active = _contracts.Active.Where(c => c.Kind == ContractKind.Hauling || c.Cargo.Count > 0).ToList();
-        Contracts.Clear();
-        foreach (var c in active) Contracts.Add(c);
+        var active = _contracts.Active.Where(c => c.IsHaul).ToList();
 
         // Only rebuild when lines were added/removed, so an in-progress cell edit isn't disturbed.
         var current = active.SelectMany(c => c.Cargo).ToList();
@@ -316,6 +384,8 @@ public sealed partial class HaulingViewModel : FeatureViewModel
                                                      || Irregulars.Core.Telemetry.Names.Normalize(s.Location).Contains(Irregulars.Core.Telemetry.Names.Normalize(CurrentLocation)));
             Stops.Add(new StopRow(n, s.Location, actions, $"{s.ScuAboardAfter} SCU aboard", n == 1, CargoGridView.StopBrush(n), s, here));
         }
+        FillContracts(active, plan);
+
         var total = DoneStops.Count + plan.Stops.Count;
         RouteProgress = total == 0 ? 0 : 100.0 * DoneStops.Count / total;
         ProgressText = total == 0 ? "" : $"{DoneStops.Count} of {total} stops done";
@@ -340,6 +410,56 @@ public sealed partial class HaulingViewModel : FeatureViewModel
         _cap = cap;
         BuildLoadPlan(plan, cap);
     }
+
+    private void FillContracts(List<Contract> active, RoutePlan plan)
+    {
+        var nextIds = plan.Stops.Count == 0 ? new HashSet<string>()
+            : plan.Stops[0].Actions.Select(a => a.ContractId).ToHashSet();
+        Contracts.Clear();
+        foreach (var c in active.OrderByDescending(c => nextIds.Contains(c.Id)).ThenBy(c => c.Accepted))
+        {
+            var open = c.Cargo.Where(l => !l.Done).ToList();
+            var isNext = nextIds.Contains(c.Id);
+            string detail, tone;
+            var needs = false;
+            if (c.HasRoutableCargo)
+            {
+                detail = $"{open.Count} cargo line{(open.Count == 1 ? "" : "s")} · {open.Sum(l => l.Remaining)} SCU to move" + (isNext ? " · next up" : "");
+                tone = isNext ? "accent" : "dim";
+            }
+            else if (c.Cargo.Count > 0 && open.Count == 0)
+            {
+                detail = "All cargo delivered. Waiting for the game to mark it complete.";
+                tone = "good";
+            }
+            else
+            {
+                needs = true;
+                detail = "No cargo details yet" + (c.StopsText is { } s ? $" (the game marked {s})" : "") +
+                         ". Track it in the mobiGlas to fill it in, or add its cargo here.";
+                tone = "warn";
+            }
+            Contracts.Add(new HaulContractRow(c, c.Title, detail, tone, needs, isNext));
+        }
+
+        // A contract that was active last time and is now complete: say so, and what's next.
+        var ids = active.Select(c => c.Id).ToHashSet();
+        var finished = _activeIds.Where(id => !ids.Contains(id))
+            .Select(id => _contracts.All.FirstOrDefault(c => c.Id == id))
+            .LastOrDefault(c => c?.Status == ContractStatus.Completed);
+        if (finished is not null)
+        {
+            var next = plan.Stops.FirstOrDefault();
+            var nextTitle = next is null ? null : active.FirstOrDefault(c => next.Actions.Any(a => a.ContractId == c.Id))?.Title;
+            NextUp = $"\"{finished.Title}\" complete. " + (next is null
+                ? "No cargo left to move."
+                : $"Next stop: {next.Location}" + (nextTitle is null ? "." : $" for \"{nextTitle}\"."));
+        }
+        else if (active.Count == 0) NextUp = null;
+        _activeIds = ids;
+    }
+
+    [RelayCommand] private void DismissNextUp() => NextUp = null;
 
     private void BuildLoadPlan(RoutePlan plan, int cap)
     {

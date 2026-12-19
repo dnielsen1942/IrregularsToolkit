@@ -15,6 +15,27 @@
                 <TextBlock Style="{StaticResource Heading}" Text="Mining"/>
             </DockPanel>
 
+            <!-- Lasers read from the game in a mining seat -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource PanelAccent}" Margin="0,0,8,12"
+                    Visibility="{Binding Loadout.DetectedText, Converter={StaticResource NotNullVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Dismiss" Command="{Binding Loadout.DismissDetectedCommand}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Laser loadout from the game"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Loadout.DetectedText}" TextWrapping="Wrap"
+                               Foreground="{Binding Loadout.DetectedTone, Converter={StaticResource ToneBrush}}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                Visibility="{Binding Loadout.CanSaveDetected, Converter={StaticResource BoolVis}}">
+                        <TextBox Width="260" Text="{Binding Loadout.DetectedName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0"
+                                 ToolTip="Name for the new loadout"/>
+                        <Button Content="Save as loadout" Style="{StaticResource AccentButton}" Command="{Binding Loadout.SaveDetectedCommand}" Margin="0,0,6,0"/>
+                        <Button Content="Update the loadout in use" Command="{Binding Loadout.UpdateWithDetectedCommand}"
+                                ToolTip="Replace the lasers of the selected loadout with these (modules kept where the laser is the same)"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
         <TabControl>
         <TabItem Header="Scan &amp; break">
         <ScrollViewer VerticalScrollBarVisibility="Auto">

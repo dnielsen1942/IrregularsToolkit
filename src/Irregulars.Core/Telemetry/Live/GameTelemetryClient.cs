@@ -60,21 +60,22 @@ public sealed class GameTelemetryClient : IDisposable
     /// <summary>Game channel folder (e.g. ...\StarCitizen\LIVE), used to find user.cfg.</summary>
     public void SetGameFolder(string? folder) => _gameFolder = folder;
 
-    public void Start() => _loop ??= Environment.GetEnvironmentVariable("IRREGULARS_PREVIEW") == "1"
-        ? Task.Run(() => PreviewAsync(_cts.Token))
+    public void Start() => _loop ??= Environment.GetEnvironmentVariable("IRREGULARS_PREVIEW") is "1" or "mining"
+        ? Task.Run(() => PreviewAsync(_cts.Token, Environment.GetEnvironmentVariable("IRREGULARS_PREVIEW") == "mining"))
         : Task.Run(() => RunAsync(_cts.Token));
 
     /// <summary>
     /// Preview mode (environment variable IRREGULARS_PREVIEW=1 only): plays a moving sample ship so
-    /// the instruments can be checked without the game. Never used otherwise.
+    /// the instruments can be checked without the game ("mining" plays a Prospector in its mining seat).
+    /// Never used otherwise.
     /// </summary>
-    private async Task PreviewAsync(CancellationToken ct)
+    private async Task PreviewAsync(CancellationToken ct, bool mining = false)
     {
         var t0 = DateTimeOffset.Now;
         while (!ct.IsCancellationRequested)
         {
             var t = (DateTimeOffset.Now - t0).TotalSeconds;
-            Current = PreviewSample(t);
+            Current = mining ? PreviewMining() : PreviewSample(t);
             Updated?.Invoke(Current);
             try { await Task.Delay(200, ct); } catch (OperationCanceledException) { return; }
         }
@@ -93,6 +94,19 @@ public sealed class GameTelemetryClient : IDisposable
             1_250_000, 1, new LiveLocation(new[] { "Stanton", "Crusader", "Daymar" }, new[] { "Stanton", "Stanton2", "Stanton2b" }, "Crusader Security", false),
             null, true, -40);
         return new LiveSnapshot(LiveStatus.Live, DateTimeOffset.Now, player, ship, new GameInfo("InGame", false, "preview", "Preview shard", 42));
+    }
+
+    internal static LiveSnapshot PreviewMining()
+    {
+        var ship = new ShipStatus("MISC_Prospector_PREVIEW", "MISC_Prospector", "MISC", 100, 100,
+            new List<(string, double)> { ("Front", 100), ("Back", 100), ("Left", 100), ("Right", 100) },
+            88, 95, 2, 640, 31, 120, false, "Deployed", "Scm", true, null,
+            new Dictionary<string, Warning>(), new Dictionary<string, bool> { ["Power plant"] = true, ["Weapons"] = true });
+        var player = new PlayerVitals("Preview-Pilot", 100, 100, 80, 80, 36.8, 75, 0, "Seated", "Pilot", "Mining", "Pilot seat",
+            1_250_000, 0, new LiveLocation(new[] { "Stanton", "Crusader", "Daymar" }, new[] { "Stanton", "Stanton2", "Stanton2b" }, "Crusader Security", false),
+            null, true, -40);
+        return new LiveSnapshot(LiveStatus.Live, DateTimeOffset.Now, player, ship, new GameInfo("InGame", false, "preview", "Preview shard", 42),
+            new List<LiveWeapon> { new("Helix I Mining Laser", true, true, true) });
     }
 
     /// <summary>Drop the current attempt and try again now.</summary>
@@ -253,7 +267,9 @@ public sealed class GameTelemetryClient : IDisposable
         Current = new LiveSnapshot(LiveStatus.Live, now,
             f.Actor is null ? null : MapActor(f.Actor, _contract),
             f.Vehicle?.State is { } v ? MapShip(v) : null,
-            f.Game is null ? null : MapGame(f.Game));
+            f.Game is null ? null : MapGame(f.Game),
+            f.Weapons is { } w ? w.Weapons.Where(x => x.Name.Length > 0)
+                .Select(x => new LiveWeapon(x.Name, x.IsPowered, x.ReadyToFire, x.ContainedInPreset)).ToList() : null);
         Updated?.Invoke(Current);
     }
 

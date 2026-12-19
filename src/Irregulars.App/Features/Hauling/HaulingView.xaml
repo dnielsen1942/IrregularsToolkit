@@ -10,9 +10,63 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,8,0">
             <DockPanel Margin="0,0,0,12">
-                <Button DockPanel.Dock="Right" Content="Re-plan" Command="{Binding RefreshCommand}"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Add contract by hand" Command="{Binding ToggleAddFormCommand}" Margin="0,0,6,0"/>
+                    <Button Content="Rescan contracts" Command="{Binding RescanCommand}" Margin="0,0,6,0"
+                            ToolTip="Read Game.log and the last two days of log backups again for contracts that weren't picked up"/>
+                    <Button Content="Re-plan" Command="{Binding RefreshCommand}"/>
+                </StackPanel>
                 <TextBlock Style="{StaticResource Heading}" Text="Hauling"/>
             </DockPanel>
+            <TextBlock Style="{StaticResource Note}" Text="{Binding RescanText}" TextWrapping="Wrap" Margin="2,-6,0,10"
+                       Visibility="{Binding RescanText, Converter={StaticResource NotNullVis}}"/>
+
+            <!-- Contract finished: what's next -->
+            <Border Style="{StaticResource PanelAccent}" Visibility="{Binding NextUp, Converter={StaticResource NotNullVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Dismiss" Command="{Binding DismissNextUpCommand}"/>
+                    <TextBlock Text="{Binding NextUp}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Add a contract by hand -->
+            <Border Style="{StaticResource Panel}" Visibility="{Binding ShowAddForm, Converter={StaticResource BoolVis}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Add a contract by hand"/>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="Title (optional)"/>
+                            <TextBox Width="220" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="Commodity"/>
+                            <TextBox Width="160" Text="{Binding NewCommodity, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="SCU"/>
+                            <TextBox Style="{StaticResource MonoBox}" Width="70" Text="{Binding NewScu, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="Pick up at (blank = already aboard)"/>
+                            <TextBox Width="200" Text="{Binding NewFrom, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="Deliver to"/>
+                            <TextBox Width="200" Text="{Binding NewTo, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,6">
+                            <TextBlock Style="{StaticResource Dim}" Text="Max box"/>
+                            <ComboBox Width="70" ItemsSource="{Binding BoxSizes}" SelectedItem="{Binding NewMaxBox}"/>
+                        </StackPanel>
+                        <Button Content="Add to route" Style="{StaticResource AccentButton}" Command="{Binding AddContractCommand}"
+                                VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding AddNote}" TextWrapping="Wrap"
+                               Visibility="{Binding AddNote, Converter={StaticResource NotNullVis}}"/>
+                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                               Text="More cargo for the same contract: use Add cargo on its row under Hauling contracts. Location names should match the game's (terminal names from UEX work best)."/>
+                </StackPanel>
+            </Border>
 
             <!-- Ship + location -->
             <Border Style="{StaticResource Panel}">
@@ -255,10 +309,8 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,6">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <TextBox Width="200" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0"
-                                     ToolTip="Title for a contract added by hand"/>
-                            <Button Content="Add contract" Command="{Binding AddContractCommand}"/>
-                            <Button Content="Add cargo line" Command="{Binding AddLineCommand}"/>
+                            <Button Content="Add cargo line" Command="{Binding AddLineCommand}"
+                                    ToolTip="Adds a blank line to the newest hauling contract"/>
                         </StackPanel>
                         <TextBlock Style="{StaticResource Label}" Text="Cargo (edit any cell)" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -304,23 +356,45 @@
             <!-- Contracts -->
             <Border Style="{StaticResource Panel}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Text="Hauling contracts"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Hauling contracts (all of these are planned together)"/>
+                    <TextBlock Text="No active hauling contracts. Accept some in game, use Rescan contracts if one didn't appear, or add one by hand."
+                               TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Contracts.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <ItemsControl ItemsSource="{Binding Contracts}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type m:Contract}">
-                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,5">
+                            <DataTemplate DataType="{x:Type local:HaulContractRow}">
+                                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
                                     <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="Add cargo" Style="{StaticResource GhostButton}"
+                                                    ToolTip="Add a cargo line to this contract"
+                                                    Command="{Binding DataContext.AddLineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Contract}"/>
                                             <Button Content="Done" Style="{StaticResource GhostButton}"
                                                     Command="{Binding DataContext.CompleteContractCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"/>
+                                                    CommandParameter="{Binding Contract}"/>
                                             <Button Content="Remove" Style="{StaticResource GhostButton}"
                                                     Command="{Binding DataContext.RemoveContractCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"/>
+                                                    CommandParameter="{Binding Contract}"/>
                                         </StackPanel>
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="{Binding Accepted, StringFormat=Accepted {0:ddd HH:mm}}"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                                <TextBlock Style="{StaticResource Dim}" Margin="10,0,0,0" VerticalAlignment="Bottom"
+                                                           Text="{Binding Contract.Accepted, StringFormat=accepted {0:ddd HH:mm}}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>

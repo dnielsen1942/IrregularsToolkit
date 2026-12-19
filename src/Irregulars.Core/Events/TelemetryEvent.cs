@@ -74,6 +74,8 @@ public static class EventTypes
     public const string ContractAbandoned = "ContractAbandoned";
     public const string ObjectiveAdded = "ObjectiveAdded";
     public const string ObjectiveCompleted = "ObjectiveCompleted";
+    /// <summary>The game placed a marker for a contract objective (pick-up/drop-off). Not journaled.</summary>
+    public const string ObjectiveMarker = "ObjectiveMarker";
     public const string Notification = "Notification";
     public const string ShopPurchase = "ShopPurchase";
     public const string CommodityTrade = "CommodityTrade";

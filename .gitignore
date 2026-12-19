@@ -13,3 +13,6 @@ publish/
 *.db
 *.log
 Thumbs.db
+
+# Source artwork kept locally (the app uses the icon files made from it in src/Irregulars.App/Assets)
+/logo.png

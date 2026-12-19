@@ -19,6 +19,9 @@
         <StackPanel Margin="0,0,8,0">
             <!-- Header: ship, status, telemetry source -->
             <DockPanel Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Show checklist" Margin="8,0,0,0"
+                        VerticalAlignment="Center" Command="{Binding ToggleChecklistCommand}"
+                        Visibility="{Binding ShowChecklist, Converter={StaticResource NotBoolVis}}"/>
                 <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center">
                     <TextBlock Text="{Binding LiveSource}" Foreground="{Binding LiveTone, Converter={StaticResource ToneBrush}}"
                                FontSize="{DynamicResource Font.Size.Small}"/>
@@ -113,7 +116,19 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
+                    <!-- The checklists column folds away when hidden, so the rest takes the full width. -->
+                    <ColumnDefinition>
+                        <ColumnDefinition.Style>
+                            <Style TargetType="ColumnDefinition">
+                                <Setter Property="Width" Value="*"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowChecklist}" Value="False">
+                                        <Setter Property="Width" Value="0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ColumnDefinition.Style>
+                    </ColumnDefinition>
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,10,0">
                     <Border Style="{StaticResource Panel}">
@@ -197,9 +212,15 @@
                     </Border>
                 </StackPanel>
 
-                <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top"
+                        Visibility="{Binding ShowChecklist, Converter={StaticResource BoolVis}}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Checklists"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Hide"
+                                    ToolTip="Hide the checklists (Show checklist at the top brings them back)"
+                                    Command="{Binding ToggleChecklistCommand}"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Checklists" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <ItemsControl ItemsSource="{Binding Reference}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:RefSection}">

@@ -60,13 +60,31 @@ public sealed partial class FlightViewModel : FeatureViewModel
     private readonly GameTelemetryClient _live;
     private DateTimeOffset _lastLive;
 
-    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus, GameTelemetryClient live, OcrSetup setup)
+    private readonly Irregulars.Core.Settings.SettingsStore _settings;
+
+    /// <summary>Checklists panel shown (saved in settings).</summary>
+    [ObservableProperty] private bool _showChecklist;
+
+    partial void OnShowChecklistChanged(bool value)
     {
+        if (_settings.Current.FlightShowChecklist == value) return;
+        _settings.Current.FlightShowChecklist = value;
+        _settings.Update("flight");
+    }
+
+    [RelayCommand] private void ToggleChecklist() => ShowChecklist = !ShowChecklist;
+
+    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus, GameTelemetryClient live, OcrSetup setup,
+        Irregulars.Core.Settings.SettingsStore settings)
+    {
+        _settings = settings;
+        _showChecklist = settings.Current.FlightShowChecklist;
         _setup = setup;
         Action onSetup = () => OnUi(RefreshOcrTargets);
         setup.Changed += onSetup;
         OnCleanup(() => setup.Changed -= onSetup);
-        RefreshOcrTargets();        _state = state;
+        RefreshOcrTargets();
+        _state = state;
         _ship = ship;
         _data = data;
         _live = live;

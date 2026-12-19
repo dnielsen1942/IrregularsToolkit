@@ -44,6 +44,9 @@ public sealed class AppSettings
     /// <summary>Keybind per OCR feature (purpose → gesture, e.g. "mining.scan" → "Ctrl+Alt+M").</summary>
     public Dictionary<string, string> OcrFeatureKeys { get; set; } = new();
 
+    /// <summary>Flight page: show the checklists panel.</summary>
+    public bool FlightShowChecklist { get; set; } = true;
+
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 800;
     public string? LastModule { get; set; }
