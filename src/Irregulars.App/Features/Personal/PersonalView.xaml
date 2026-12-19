@@ -23,23 +23,49 @@
                 </WrapPanel>
             </Border>
 
-            <!-- From the game's live telemetry (5.0) -->
-            <Border Style="{StaticResource Panel}" Visibility="{Binding LiveActive, Converter={StaticResource BoolVis}}">
-                <StackPanel>
-                    <WrapPanel>
-                        <c:Readout Label="Jurisdiction" Value="{Binding Jurisdiction}" Size="Normal"/>
-                        <c:Readout Label="CrimeStat" Value="{Binding CrimeStat}" Tone="{Binding CrimeTone}"/>
-                        <c:Readout Label="Wallet" Value="{Binding Wallet}" Unit="aUEC"/>
-                        <c:Readout Label="Activity" Value="{Binding Activity}" Size="Normal"/>
-                    </WrapPanel>
-                    <StackPanel Visibility="{Binding TrackedContract, Converter={StaticResource NotNullVis}}" Margin="0,6,0,0">
-                        <TextBlock Style="{StaticResource Label}" Text="Tracked contract"/>
-                        <TextBlock Text="{Binding TrackedContract}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource Note}" Text="{Binding TrackedObjective}"/>
+            <!-- From the game's live telemetry (5.0): vitals and standing -->
+            <Grid Visibility="{Binding LiveActive, Converter={StaticResource BoolVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource PanelAccent}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Vitals"/>
+                        <StackPanel Orientation="Horizontal">
+                            <c:ArcGauge Label="Health" Value="{Binding Health}" Width="110" Height="104"/>
+                            <c:ArcGauge Label="Oxygen" Value="{Binding Oxygen}" Width="110" Height="104"/>
+                            <c:ArcGauge Label="Food" Value="{Binding Hunger}" Width="110" Height="104"/>
+                            <c:ArcGauge Label="Water" Value="{Binding Thirst}" Width="110" Height="104"/>
+                        </StackPanel>
+                        <WrapPanel Margin="0,6,0,0">
+                            <c:Readout Label="Body temp" Value="{Binding BodyTemp}" Size="Normal"/>
+                            <c:Readout Label="Heart rate" Value="{Binding HeartRate}" Size="Normal"/>
+                            <c:Readout Label="Outside" Value="{Binding Environment}" Tone="{Binding EnvironmentTone}" Size="Normal"/>
+                        </WrapPanel>
                     </StackPanel>
-                </StackPanel>
-            </Border>
-
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="CrimeStat"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
+                            <c:PipBar Value="{Binding CrimeStat}" Count="5" Width="150" Height="20" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding CrimeStat}" Foreground="{Binding CrimeTone, Converter={StaticResource ToneBrush}}"
+                                       Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <c:Readout Label="Jurisdiction" Value="{Binding Jurisdiction}" Size="Normal"/>
+                            <c:Readout Label="Wallet" Value="{Binding Wallet}" Unit="aUEC"/>
+                            <c:Readout Label="Activity" Value="{Binding Activity}" Size="Normal"/>
+                        </WrapPanel>
+                        <StackPanel Visibility="{Binding TrackedContract, Converter={StaticResource NotNullVis}}" Margin="0,6,0,0">
+                            <TextBlock Style="{StaticResource Label}" Text="Tracked contract"/>
+                            <TextBlock Text="{Binding TrackedContract}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource Note}" Text="{Binding TrackedObjective}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*"/>

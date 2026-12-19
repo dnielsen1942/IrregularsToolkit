@@ -16,6 +16,9 @@ namespace Irregulars.App.Features.Trading;
 
 public sealed record PlanStep(int Number, string Text, string Detail, Brush Color);
 
+/// <summary>A step of the route being flown.</summary>
+public sealed record RunStepRow(int Number, string Title, string Detail, bool Done, bool IsCurrent, string DoneNote, Brush Color, TradeRunStep Step);
+
 public sealed partial class CapturedPrice : ObservableObject
 {
     public required string Commodity { get; init; }
@@ -37,10 +40,12 @@ public sealed partial class TradingViewModel : FeatureViewModel
     private readonly GameState _state;
     private readonly SettingsStore _settings;
     private readonly OcrScheduler _ocr;
+    private readonly TradeRunStore _run;
+    private List<TradeOption> _legsShown = new();
     private bool _loading;
 
     public TradingViewModel(PriceBook prices, ShipCatalog ships, ActiveShip active, TerminalDirectory terminals,
-        CargoGridLibrary grids, GameState state, SettingsStore settings, OcrScheduler ocr, EventBus bus)
+        CargoGridLibrary grids, GameState state, SettingsStore settings, OcrScheduler ocr, EventBus bus, TradeRunStore run)
     {
         _prices = prices;
         _ships = ships;
@@ -50,6 +55,10 @@ public sealed partial class TradingViewModel : FeatureViewModel
         _state = state;
         _settings = settings;
         _ocr = ocr;
+        _run = run;
+        Action onRun = () => OnUi(ShowRun);
+        run.Changed += onRun;
+        OnCleanup(() => run.Changed -= onRun);
 
         var search = Debounced(Search, 300);
         Action onPrices = () => OnUi(() => { LoadSystems(); UpdateStatus(); search(); });
@@ -67,12 +76,73 @@ public sealed partial class TradingViewModel : FeatureViewModel
         LoadSystems();
         UpdateStatus();
         Search();
+        ShowRun();
     }
 
     public ObservableCollection<UexVehicle> Ships { get; } = new();
     public ObservableCollection<string> Systems { get; } = new();
     public ObservableCollection<TradeOption> Results { get; } = new();
     public ObservableCollection<PlanStep> Plan { get; } = new();
+    public ObservableCollection<RunStepRow> RunSteps { get; } = new();
+    [ObservableProperty] private bool _hasRun;
+    [ObservableProperty] private double _runProgress;
+    [ObservableProperty] private string _runText = "";
+    [ObservableProperty] private string? _runCurrent;
+    [ObservableProperty] private PackResult? _runLoadPlan;
+
+    // ---------- Flying a route ----------
+
+    [RelayCommand]
+    private void StartRun()
+    {
+        if (_legsShown.Count == 0) return;
+        var run = new TradeRun { ExpectedProfit = _legsShown.Sum(l => l.Profit) };
+        var n = 0;
+        foreach (var leg in _legsShown)
+        {
+            n++;
+            run.Steps.Add(new TradeRunStep { Leg = n, Side = "Buy", Terminal = leg.BuyAt.TerminalName, Commodity = leg.Commodity, Scu = leg.Scu, Price = leg.BuyAt.Buy, BoxLimit = leg.BoxLimit });
+            run.Steps.Add(new TradeRunStep { Leg = n, Side = "Sell", Terminal = leg.SellAt.TerminalName, Commodity = leg.Commodity, Scu = leg.Scu, Price = leg.SellAt.Sell, BoxLimit = leg.BoxLimit });
+        }
+        _run.Start(run);
+    }
+
+    [RelayCommand] private void CompleteStep(RunStepRow? row) { if (row is not null) _run.Complete(row.Step); }
+    [RelayCommand] private void UndoStep() => _run.UndoLast();
+    [RelayCommand] private void EndRun() => _run.End();
+
+    private void ShowRun()
+    {
+        RunSteps.Clear();
+        var run = _run.Current;
+        HasRun = run is not null;
+        if (run is null)
+        {
+            RunLoadPlan = null;
+            RunCurrent = null;
+            return;
+        }
+        var current = run.Current;
+        var n = 0;
+        foreach (var s in run.Steps)
+        {
+            n++;
+            var title = $"{(s.Side == "Buy" ? "Buy" : "Sell")} {s.Scu} SCU {s.Commodity}";
+            var detail = $"at {s.Terminal} · {s.Price:N2}/SCU = {s.Total:N0} aUEC" + (s.Side == "Buy" ? $" · boxes ≤ {s.BoxLimit} SCU" : "");
+            var note = s.Done ? $"done {s.DoneAt:HH:mm}" + (s.DoneBy == "Game.log" ? " (seen in game)" : "") : "";
+            RunSteps.Add(new RunStepRow(n, title, detail, s.Done, ReferenceEquals(s, current), note, CargoGridView.StopBrush(s.Leg), s));
+        }
+        RunProgress = run.Steps.Count == 0 ? 0 : 100.0 * run.DoneCount / run.Steps.Count;
+        RunText = run.Finished ? $"Route finished · expected profit {run.ExpectedProfit:N0} aUEC" : $"{run.DoneCount} of {run.Steps.Count} steps";
+        RunCurrent = current is null ? null : $"Next: fly to {current.Terminal} and {current.Side.ToLowerInvariant()} {current.Scu} SCU {current.Commodity}";
+
+        // Loading plan for the cargo of the leg in progress.
+        var leg = current is null ? null : run.Steps.First(s => s.Leg == current.Leg && s.Side == "Buy");
+        if (leg is null) { RunLoadPlan = null; return; }
+        var sell = run.Steps.FirstOrDefault(s => s.Leg == leg.Leg && s.Side == "Sell");
+        var ship = _grids.For(SelectedShip?.Label, Math.Max(Capacity, leg.Scu), SelectedShip?.MaxContainer ?? 32);
+        RunLoadPlan = CargoPacker.Pack(ship, new[] { new PackItem(leg.Commodity, leg.Scu, leg.BoxLimit, 1, sell?.Terminal ?? "") });
+    }
     public ObservableCollection<CapturedPrice> Captured { get; } = new();
     public IReadOnlyList<string> Sides { get; } = new[] { "Buy", "Sell" };
 
@@ -171,6 +241,7 @@ public sealed partial class TradingViewModel : FeatureViewModel
 
     private void BuildPlan(List<TradeOption> legs)
     {
+        _legsShown = legs;
         Plan.Clear();
         LoadPlan = null;
         if (legs.Count == 0)
@@ -204,7 +275,7 @@ public sealed partial class TradingViewModel : FeatureViewModel
 
     // ---------- In-game price capture ----------
 
-    [RelayCommand] private Task Capture() => _ocr.TriggerAsync(TerminalPurpose);
+    [RelayCommand] private Task Capture() => _ocr.TriggerAsync(TerminalPurpose, offerSetup: true);
 
     private void ParseCapture(string text)
     {

@@ -60,7 +60,40 @@ public sealed class GameTelemetryClient : IDisposable
     /// <summary>Game channel folder (e.g. ...\StarCitizen\LIVE), used to find user.cfg.</summary>
     public void SetGameFolder(string? folder) => _gameFolder = folder;
 
-    public void Start() => _loop ??= Task.Run(() => RunAsync(_cts.Token));
+    public void Start() => _loop ??= Environment.GetEnvironmentVariable("IRREGULARS_PREVIEW") == "1"
+        ? Task.Run(() => PreviewAsync(_cts.Token))
+        : Task.Run(() => RunAsync(_cts.Token));
+
+    /// <summary>
+    /// Preview mode (environment variable IRREGULARS_PREVIEW=1 only): plays a moving sample ship so
+    /// the instruments can be checked without the game. Never used otherwise.
+    /// </summary>
+    private async Task PreviewAsync(CancellationToken ct)
+    {
+        var t0 = DateTimeOffset.Now;
+        while (!ct.IsCancellationRequested)
+        {
+            var t = (DateTimeOffset.Now - t0).TotalSeconds;
+            Current = PreviewSample(t);
+            Updated?.Invoke(Current);
+            try { await Task.Delay(200, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    internal static LiveSnapshot PreviewSample(double t)
+    {
+        var wave = (Math.Sin(t / 4) + 1) / 2;
+        var ship = new ShipStatus("ANVL_Hornet_F7C_Mk2_PREVIEW", "ANVL_Hornet_F7C_Mk2", "Anvil", 78 - 20 * wave, 60,
+            new List<(string, double)> { ("Front", 92 - 70 * wave), ("Back", 100), ("Left", 64), ("Right", 18 + 30 * wave) },
+            41, 77, 140 + 80 * wave, 1350 + 40 * Math.Sin(t), 220 + 60 * wave, (t * 6) % 360, false, "Retracted", "Scm", true,
+            null,
+            new Dictionary<string, Warning> { ["Shields"] = wave > 0.6 ? Warning.Major : Warning.Minor, ["Hit"] = wave > 0.5 ? Warning.Minor : Warning.Nominal, ["Proximity"] = Warning.Nominal, ["Power"] = Warning.Nominal },
+            new Dictionary<string, bool> { ["Power plant"] = true, ["Engines"] = true, ["Weapons"] = true, ["Coolers"] = true, ["Life support"] = true, ["Gravity"] = true, ["Sensors"] = true, ["Shield gens"] = true, ["Emitters"] = false });
+        var player = new PlayerVitals("Preview-Pilot", 86, 97, 72, 64, 36.8, 92, 0, "Seated", "Pilot", "Combat", "Pilot seat",
+            1_250_000, 1, new LiveLocation(new[] { "Stanton", "Crusader", "Daymar" }, new[] { "Stanton", "Stanton2", "Stanton2b" }, "Crusader Security", false),
+            null, true, -40);
+        return new LiveSnapshot(LiveStatus.Live, DateTimeOffset.Now, player, ship, new GameInfo("InGame", false, "preview", "Preview shard", 42));
+    }
 
     /// <summary>Drop the current attempt and try again now.</summary>
     public void Reconnect()

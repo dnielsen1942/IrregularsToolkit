@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Irregulars.App.Controls"
              xmlns:local="clr-namespace:Irregulars.App.Features.Refinery"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance local:RefineryViewModel}">
     <UserControl.Resources>
@@ -24,9 +25,8 @@
                             <TextBlock Text="{Binding Location}" FontWeight="SemiBold"/>
                         </DockPanel>
                         <TextBlock Text="{Binding Ores}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <ProgressBar Height="4" Margin="0,6,0,4" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
-                                     Background="{DynamicResource Brush.Border}" BorderThickness="0"
-                                     Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                        <c:BarGauge Label="Refining" Value="{Binding Progress}" ValueText="{Binding Remaining}" Tone="{Binding Tone}"
+                                    Height="32" Margin="0,6,0,4"/>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding ReadyText}"/>
                             <TextBlock Style="{StaticResource Note}" Text="{Binding Detail}" TextWrapping="Wrap"/>
@@ -87,7 +87,7 @@
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Read work order" Command="{Binding CaptureCommand}"
-                                        ToolTip="Reads the 'refinery.jobs' screen region (Settings › Screen reading), or press its keybind (Settings › OCR keybinds)."/>
+                                        ToolTip="Reads the work order on screen. The first time, it asks you to drag a box around it. A keybind can be set in Settings › OCR keybinds."/>
                                 <TextBlock Style="{StaticResource Label}" Text="{Binding FormTitle}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <TextBlock Text="{Binding FormNote}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -120,7 +120,7 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource Label}" Text="How it works"/>
                             <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
-                                       Text="Star Citizen's telemetry doesn't include refinery jobs, so they're read off the screen. Draw a 'refinery.jobs' region in Settings › Screen reading around a work order on the refinery terminal (ores, method, time). Each job's finish time is saved, so the countdown is right after closing the app, and you're alerted once when it's ready (the alert also goes in the Journal). Refinery jobs keep running while you're logged out."/>
+                                       Text="Star Citizen's telemetry doesn't include refinery jobs, so they're read off the screen. Press Read work order with a work order open on the refinery terminal; the first time it asks you to drag a box around it (ores, method, time). Each job's finish time is saved, so the countdown is right after closing the app, and you're alerted once when it's ready (the alert also goes in the Journal). Refinery jobs keep running while you're logged out."/>
                             <TextBlock Style="{StaticResource Label}" Text="Last capture" Margin="0,10,0,2"
                                        Visibility="{Binding RawText, Converter={StaticResource NotNullVis}}"/>
                             <TextBox Style="{StaticResource MonoBox}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="140"

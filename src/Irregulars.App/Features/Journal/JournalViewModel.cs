@@ -13,22 +13,27 @@ namespace Irregulars.App.Features.Journal;
 
 public sealed record EventRow(string Time, string Category, string Type, string Summary, string Source, string Fields);
 
+/// <summary>One slice of the income or expense bar.</summary>
+public sealed record CategorySlice(string Name, double Percent, string Tone, string Amount);
+
 public sealed partial class JournalViewModel : FeatureViewModel
 {
     private const string AllCategories = "All";
     private readonly Database _db;
 
-    public JournalViewModel(Database db, JournalRecorder recorder)
+    public JournalViewModel(Database db, JournalRecorder recorder, PayoutRecorder payouts)
     {
         _db = db;
         var reloadEvents = Debounced(LoadEvents, 500);
         var reloadLedger = Debounced(LoadLedger, 500);
         recorder.Written += reloadEvents;
         recorder.LedgerChanged += reloadLedger;
+        payouts.LedgerChanged += reloadLedger;
         OnCleanup(() =>
         {
             recorder.Written -= reloadEvents;
             recorder.LedgerChanged -= reloadLedger;
+            payouts.LedgerChanged -= reloadLedger;
         });
         LoadEvents();
         LoadLedger();
@@ -42,6 +47,20 @@ public sealed partial class JournalViewModel : FeatureViewModel
 
     public ObservableCollection<EventRow> Events { get; } = new();
     public ObservableCollection<LedgerEntry> Ledger { get; } = new();
+    public ObservableCollection<CategorySlice> IncomeSlices { get; } = new();
+    public ObservableCollection<CategorySlice> ExpenseSlices { get; } = new();
+    [ObservableProperty] private double _incomeShare;
+    [ObservableProperty] private double _expenseShare;
+    public IReadOnlyList<string> LedgerCategories { get; } = new[] { "Contract", "Trading", "Mining", "Salvage", "Bounty", "Repairs & fuel", "Shopping", "Fines", "Other" };
+
+    /// <summary>Called by the view after a row's Category or Description was edited in the table.</summary>
+    public void SaveEntry(LedgerEntry e)
+    {
+        e.Category = string.IsNullOrWhiteSpace(e.Category) ? "Other" : e.Category.Trim();
+        e.Description = e.Description?.Trim() ?? "";
+        _db.UpdateLedger(e);
+        Summarize(Ledger.ToList());
+    }
 
     [ObservableProperty] private string _category = AllCategories;
     [ObservableProperty] private string _search = "";
@@ -89,12 +108,34 @@ public sealed partial class JournalViewModel : FeatureViewModel
         var rows = _db.QueryLedger(Since(LedgerPeriod));
         Ledger.Clear();
         foreach (var r in rows) Ledger.Add(r);
+        Summarize(rows);
+    }
+
+    private void Summarize(List<LedgerEntry> rows)
+    {
         var inc = rows.Where(r => r.Kind == LedgerKind.Income).Sum(r => r.Amount);
         var exp = rows.Where(r => r.Kind == LedgerKind.Expense).Sum(r => r.Amount);
         Income = inc.ToString("N0");
         Expenses = exp.ToString("N0");
         Net = (inc - exp).ToString("N0");
         NetTone = inc - exp >= 0 ? "good" : "bad";
+        var biggest = Math.Max(inc, exp);
+        IncomeShare = biggest == 0 ? 0 : (double)(inc / biggest * 100);
+        ExpenseShare = biggest == 0 ? 0 : (double)(exp / biggest * 100);
+        Slices(IncomeSlices, rows.Where(r => r.Kind == LedgerKind.Income).ToList(), inc);
+        Slices(ExpenseSlices, rows.Where(r => r.Kind == LedgerKind.Expense).ToList(), exp);
+    }
+
+    private static void Slices(ObservableCollection<CategorySlice> into, List<LedgerEntry> rows, decimal total)
+    {
+        into.Clear();
+        if (total <= 0) return;
+        var i = 0;
+        foreach (var g in rows.GroupBy(r => r.Category).OrderByDescending(g => g.Sum(r => r.Amount)))
+        {
+            var sum = g.Sum(r => r.Amount);
+            into.Add(new CategorySlice(g.Key, (double)(sum / total * 100), Irregulars.App.Controls.StackedBar.Palette[i++ % Irregulars.App.Controls.StackedBar.Palette.Length], sum.ToString("N0")));
+        }
     }
 
     [RelayCommand]

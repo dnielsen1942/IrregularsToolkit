@@ -57,6 +57,8 @@ public partial class App : Application
         _services.GetRequiredService<GameState>();
         _services.GetRequiredService<ContractTracker>();
         _services.GetRequiredService<JournalRecorder>();
+        _services.GetRequiredService<PayoutRecorder>();
+        _services.GetRequiredService<Irregulars.Core.Trading.TradeRunStore>();
         _services.GetRequiredService<ActiveShip>();
 
         // Live telemetry (5.0) feeds the game state; Game.log fills in what it doesn't cover.
@@ -84,6 +86,7 @@ public partial class App : Application
         live.Start();
         _services.GetRequiredService<ClipboardWatcher>().Start();
         _services.GetRequiredService<OcrScheduler>().Start();
+        _services.GetRequiredService<OcrSetup>();
         _ = LoadExternalDataAsync();
 
         // Optional companion feed (off unless turned on in Settings › Companion feed).
@@ -105,6 +108,8 @@ public partial class App : Application
         s.AddSingleton<ContractTracker>();
         s.AddSingleton<Database>();
         s.AddSingleton<JournalRecorder>();
+        s.AddSingleton<PayoutRecorder>();
+        s.AddSingleton<Irregulars.Core.Trading.TradeRunStore>();
         s.AddSingleton<HttpCache>();
         s.AddSingleton<UexClient>();
         s.AddSingleton<ShipCatalog>();
@@ -136,6 +141,7 @@ public partial class App : Application
         s.AddSingleton<HotkeyService>();
         s.AddSingleton<OcrService>();
         s.AddSingleton<OcrScheduler>();
+        s.AddSingleton<OcrSetup>();
         s.AddSingleton<ClipboardWatcher>();
         s.AddSingleton<RsiProfileService>();
         s.AddSingleton<MaydayService>();

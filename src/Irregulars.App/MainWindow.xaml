@@ -8,7 +8,7 @@
         Title="Irregulars Toolkit" Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{DynamicResource Brush.Bg}" Foreground="{DynamicResource Brush.Text}"
         FontFamily="{DynamicResource Font.Ui}" FontSize="{DynamicResource Font.Size}"
-        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        Icon="pack://application:,,,/Assets/app.ico" WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
@@ -32,9 +32,8 @@
             <Border Grid.ColumnSpan="2" Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
                 <DockPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                        <Border Width="18" Height="18" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1.5" Margin="0,0,10,0">
-                            <TextBlock Text="IT" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Image Source="pack://application:,,,/Assets/logo.png" Width="24" Height="24" Margin="0,0,9,0"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="IRREGULARS" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock Text=" TOOLKIT" Foreground="{DynamicResource Brush.TextDim}" VerticalAlignment="Center"/>
                     </StackPanel>

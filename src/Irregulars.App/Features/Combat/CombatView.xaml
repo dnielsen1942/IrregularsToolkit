@@ -12,12 +12,52 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,12">
-            <TextBlock Style="{StaticResource Heading}" Text="Combat"/>
-            <Border Style="{StaticResource Chip}" Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Mode}" FontSize="{DynamicResource Font.Size.Small}"/>
-            </Border>
-        </DockPanel>
+        <StackPanel>
+            <DockPanel Margin="0,0,0,12">
+                <TextBlock Style="{StaticResource Heading}" Text="Combat"/>
+                <Border Style="{StaticResource Chip}" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Mode}" FontSize="{DynamicResource Font.Size.Small}"/>
+                </Border>
+                <TextBlock Text="{Binding Zone}" Foreground="{Binding ZoneTone, Converter={StaticResource ToneBrush}}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <!-- Live ship status (5.0 telemetry) -->
+            <Grid Visibility="{Binding HasLiveShip, Converter={StaticResource BoolVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource PanelAccent}" Margin="0,0,10,10">
+                    <c:ShieldDisplay Front="{Binding ShieldFront}" Back="{Binding ShieldBack}" Left="{Binding ShieldLeft}"
+                                     Right="{Binding ShieldRight}" Hull="{Binding HullPct}" Width="200" Height="206"/>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <c:ArcGauge Label="Speed" Value="{Binding Speed}" Maximum="{Binding SpeedMax}" Unit="m/s" Tone="info" Width="140" Height="130"/>
+                        <TextBlock Style="{StaticResource Label}" Text="CrimeStat" Margin="0,6,0,2"/>
+                        <c:PipBar Value="{Binding CrimeStat}" Count="5" Width="130" Height="16" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Panel}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Threats &amp; damage" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Threats}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <c:Lamp Label="{Binding Label}" State="{Binding State}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Text="Lit amber = caution, red = warning, dark = fine. From the game's live telemetry."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>

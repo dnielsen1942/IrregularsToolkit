@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Irregulars.App.Services;
+using Irregulars.Core.Settings;
 using Irregulars.App.Features.Personal;
 using Irregulars.App.Modules;
 using Irregulars.Core.Events;
@@ -33,6 +36,18 @@ public sealed partial class LiveValue : ObservableObject
 
 public sealed record DamageLine(string Time, string Text, string Tone);
 
+public sealed record OcrTarget(string Purpose, string Title, bool IsSetUp)
+{
+    public string Label => IsSetUp ? $"{Title} ✓" : $"Set up {Title.ToLowerInvariant()}";
+}
+
+/// <summary>One annunciator lamp.</summary>
+public sealed partial class LampItem(string label) : ObservableObject
+{
+    public string Label { get; } = label;
+    [ObservableProperty] private string _state = "off";
+}
+
 public sealed partial class FlightViewModel : FeatureViewModel
 {
     private const string ReferenceFile = "flight_reference.json";
@@ -45,9 +60,13 @@ public sealed partial class FlightViewModel : FeatureViewModel
     private readonly GameTelemetryClient _live;
     private DateTimeOffset _lastLive;
 
-    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus, GameTelemetryClient live)
+    public FlightViewModel(GameState state, ActiveShip ship, DataFiles data, EventBus bus, GameTelemetryClient live, OcrSetup setup)
     {
-        _state = state;
+        _setup = setup;
+        Action onSetup = () => OnUi(RefreshOcrTargets);
+        setup.Changed += onSetup;
+        OnCleanup(() => setup.Changed -= onSetup);
+        RefreshOcrTargets();        _state = state;
         _ship = ship;
         _data = data;
         _live = live;
@@ -122,6 +141,7 @@ public sealed partial class FlightViewModel : FeatureViewModel
         Pad = u?.PadType;
         Size = u is null ? null : $"{u.Length:N0} × {u.Width:N0} × {u.Height:N0} m";
 
+        UpdateSpeedScale();
         Specs.Clear();
         if (_ship.Spec is { } spec)
             foreach (var kv in spec.Specs.Where(s => FlightKeys.Any(k => s.Key.Contains(k, StringComparison.OrdinalIgnoreCase))).Take(30))
@@ -134,8 +154,58 @@ public sealed partial class FlightViewModel : FeatureViewModel
                 $"Hit by {Names.Clean(d.Attacker)} ({d.DamageType})", "warn"));
     }
 
+    private readonly OcrSetup _setup;
+
+    /// <summary>HUD values that screen reading can feed, with whether each has a box yet.</summary>
+    public ObservableCollection<OcrTarget> OcrTargets { get; } = new();
+
+    private void RefreshOcrTargets()
+    {
+        OcrTargets.Clear();
+        foreach (var f in OcrFeatures.All.Where(f => f.Page == "Flight"))
+            OcrTargets.Add(new OcrTarget(f.Purpose, f.Title, _setup.IsSetUp(f.Purpose)));
+    }
+
+    [RelayCommand]
+    private Task SetUpOcr(OcrTarget? t) => t is null ? Task.CompletedTask : _setup.SetUpAsync(t.Purpose);
+
     [ObservableProperty] private bool _hasLive;
     [ObservableProperty] private string _liveSource = "";
+    [ObservableProperty] private string _liveTone = "dim";
+
+    // ---- Instrument values (telemetry first, screen reading when telemetry isn't live) ----
+    [ObservableProperty] private double? _hullPct;
+    [ObservableProperty] private double? _shieldFront;
+    [ObservableProperty] private double? _shieldBack;
+    [ObservableProperty] private double? _shieldLeft;
+    [ObservableProperty] private double? _shieldRight;
+    [ObservableProperty] private double? _hydrogenPct;
+    [ObservableProperty] private double? _quantumFuelPct;
+    [ObservableProperty] private double? _speed;
+    [ObservableProperty] private double _speedMax = 250;
+    [ObservableProperty] private string? _speedCaption;
+    [ObservableProperty] private double? _heading;
+    [ObservableProperty] private string? _altitude;
+    [ObservableProperty] private string? _radarAltitude;
+    [ObservableProperty] private string _radarTone = "";
+    [ObservableProperty] private string? _quantumText;
+    [ObservableProperty] private double? _quantumSpool;
+    [ObservableProperty] private bool _masterCaution;
+    [ObservableProperty] private string _cautionState = "off";
+
+    partial void OnMasterCautionChanged(bool value) => CautionState = value ? "bad" : "off";
+
+    /// <summary>Warning lamps, in a fixed order so they don't move about. Dark = nominal.</summary>
+    public ObservableCollection<LampItem> Warnings { get; } = new(
+        new[] { "Power", "Weapons", "Thrusters", "Shields", "Cooling", "Quantum", "Radar", "Proximity", "Hit", "Missile" }
+            .Select(n => new LampItem(n)));
+
+    /// <summary>Master mode, gear, landed, spool.</summary>
+    public ObservableCollection<LampItem> Modes { get; } = new(
+        new[] { "SCM", "NAV", "Stealth", "Spooled", "Gear down", "Landed", "Quantum" }.Select(n => new LampItem(n)));
+
+    /// <summary>Power to each system: lit = powered.</summary>
+    public ObservableCollection<LampItem> PowerLamps { get; } = new();
 
     /// <summary>Values the game's telemetry provides; these replace OCR regions for the same thing.</summary>
     public ObservableCollection<LiveValue> Telemetry { get; } = new();
@@ -144,65 +214,92 @@ public sealed partial class FlightViewModel : FeatureViewModel
     {
         var ship = snap.IsLive ? snap.Ship : null;
         HasLive = ship is not null;
-        LiveSource = snap.Status switch
+        (LiveSource, LiveTone) = snap.Status switch
         {
-            LiveStatus.Live when ship is null => "Live telemetry: not at a ship's controls",
-            LiveStatus.Live => "Live telemetry",
-            LiveStatus.Unauthorized => "Live telemetry needs the passphrase (Settings › Live telemetry)",
-            _ => "Live telemetry not connected; using screen reading if set up"
+            LiveStatus.Live when ship is null => ("Telemetry live · not at a ship's controls", "dim"),
+            LiveStatus.Live => ("Telemetry live", "good"),
+            LiveStatus.Unauthorized => ("Telemetry needs the passphrase (Settings › Live telemetry)", "warn"),
+            _ => ("Telemetry not connected · screen reading if set up", "dim")
         };
-        if (ship is null) { Telemetry.Clear(); return; }
-
-        var rows = new List<(string Key, string Name, string Text, string Tone)>();
-        string Tone(double? pct) => pct is null ? "" : pct <= 25 ? "bad" : pct <= 50 ? "warn" : "good";
-
-        if (ship.HullPct is { } hull) rows.Add(("hull", "Hull", $"{hull:0}%", Tone(hull)));
-        if (ship.ShieldFaces.Count > 0)
-            foreach (var (face, pct) in ship.ShieldFaces) rows.Add(($"shield.{face}", $"Shield {face.ToLowerInvariant()}", $"{pct:0}%", Tone(pct)));
-        else if (ship.ShieldPct is { } sh) rows.Add(("shield", "Shields", $"{sh:0}%", Tone(sh)));
-        if (ship.HydrogenPct is { } h2) rows.Add(("fuel.h2", "Hydrogen", $"{h2:0}%", Tone(h2)));
-        if (ship.QuantumFuelPct is { } qf) rows.Add(("fuel.qt", "Quantum fuel", $"{qf:0}%", Tone(qf)));
-        rows.Add(("speed", "Speed", $"{ship.SpeedMs:N0} m/s", ""));
-        if (ship.Altitude is { } alt) rows.Add(("alt", "Altitude", $"{alt:N0} m", ""));
-        if (!ship.IsLanded && ship.RadarAltitude is > 0 and < 5000) rows.Add(("ralt", "Above ground", $"{ship.RadarAltitude:N0} m", ship.RadarAltitude < 50 ? "warn" : ""));
-        rows.Add(("hdg", "Heading", $"{ship.Heading:000}°", ""));
-        if (ship.MasterMode is { } mm) rows.Add(("mode", "Master mode", mm + (ship.Spooled ? "" : " (spooling)"), mm == "Scm" ? "warn" : ""));
-        if (ship.Gear is { } gear) rows.Add(("gear", "Landing gear", gear.Replace("Deployment", "").ToLowerInvariant(), ""));
-        if (ship.Quantum is { State: not ("Off" or "Idle") } q)
-            rows.Add(("qt", "Quantum", q.State + (q.Destination is { } d ? $" → {d}" : "") +
-                (q.EtaSeconds is { } eta ? $" · {TimeSpan.FromSeconds(eta):m\\:ss}" : "") +
-                (q.State == "Aligning" ? $" · spool {q.SpoolPct:0}%" : ""), "info"));
-        var warnings = ship.Annunciators.Where(a => a.Value is Warning.Major or Warning.Minor).ToList();
-        rows.Add(("warn", "Warnings", warnings.Count == 0 ? "none" : string.Join(", ", warnings.Select(w => w.Key + (w.Value == Warning.Major ? "!" : ""))),
-            warnings.Any(w => w.Value == Warning.Major) ? "bad" : warnings.Count > 0 ? "warn" : "good"));
-        var off = ship.Power.Where(p => !p.Value).Select(p => p.Key).ToList();
-        if (off.Count > 0) rows.Add(("power", "Powered off", string.Join(", ", off), "warn"));
-
-        // Update in place so the list doesn't flicker.
-        var time = DateTime.Now.ToString("HH:mm:ss");
-        for (var i = 0; i < rows.Count; i++)
+        if (ship is null)
         {
-            var (key, name, text, tone) = rows[i];
-            var item = i < Telemetry.Count && Telemetry[i].Purpose == key ? Telemetry[i] : null;
-            if (item is null)
-            {
-                item = new LiveValue { Purpose = key };
-                if (i < Telemetry.Count) Telemetry[i] = item; else Telemetry.Add(item);
-            }
-            item.Name = name;
-            item.Text = text;
-            item.Tone = tone;
-            item.Time = time;
+            foreach (var l in Warnings.Concat(Modes)) l.State = "off";
+            PowerLamps.Clear();
+            MasterCaution = false;
+            return;
         }
-        while (Telemetry.Count > rows.Count) Telemetry.RemoveAt(Telemetry.Count - 1);
+
+        HullPct = ship.HullPct;
+        double? Face(string name) => ship.ShieldFaces.Where(f => f.Face == name).Select(f => (double?)f.Pct).FirstOrDefault() ?? ship.ShieldPct;
+        ShieldFront = Face("Front");
+        ShieldBack = Face("Back");
+        ShieldLeft = Face("Left");
+        ShieldRight = Face("Right");
+        HydrogenPct = ship.HydrogenPct;
+        QuantumFuelPct = ship.QuantumFuelPct;
+        Speed = ship.SpeedMs;
+        if (_specSpeed is null && ship.SpeedMs > SpeedMax * 0.95) SpeedMax = Math.Ceiling(ship.SpeedMs * 1.25 / 50) * 50;
+        Heading = ship.Heading;
+        Altitude = ship.Altitude is { } alt ? $"{alt:N0} m" : null;
+        RadarAltitude = !ship.IsLanded && ship.RadarAltitude is > 0 and < 5000 ? $"{ship.RadarAltitude:N0} m" : null;
+        RadarTone = ship.RadarAltitude < 50 && !ship.IsLanded ? "warn" : "";
+
+        foreach (var lamp in Warnings)
+            lamp.State = ship.Annunciators.TryGetValue(lamp.Label, out var w)
+                ? w switch { Warning.Major => "bad", Warning.Minor => "warn", _ => "off" }
+                : "off";
+        MasterCaution = Warnings.Any(l => l.State == "bad");
+
+        var gearDown = ship.Gear is { } gear && !gear.Contains("Retract", StringComparison.OrdinalIgnoreCase);
+        var qt = ship.Quantum is { State: not ("Off" or "Idle") } q ? q : null;
+        foreach (var lamp in Modes)
+            lamp.State = lamp.Label switch
+            {
+                "SCM" => ship.MasterMode == "Scm" ? "info" : "off",
+                "NAV" => ship.MasterMode == "Nav" ? "info" : "off",
+                "Stealth" => ship.MasterMode == "Stealth" ? "info" : "off",
+                "Spooled" => ship.Spooled ? "good" : ship.MasterMode is null ? "off" : "warn",
+                "Gear down" => gearDown ? (ship.IsLanded ? "on" : "warn") : "off",
+                "Landed" => ship.IsLanded ? "good" : "off",
+                "Quantum" => qt is null ? "off" : "info",
+                _ => "off"
+            };
+        QuantumText = qt is null ? null
+            : qt.State + (qt.Destination is { } d ? $" → {d}" : "") + (qt.EtaSeconds is { } eta ? $"  ·  {TimeSpan.FromSeconds(eta):m\\:ss}" : "");
+        QuantumSpool = qt is { State: "Aligning" } ? qt.SpoolPct : null;
+
+        if (PowerLamps.Count != ship.Power.Count || PowerLamps.Select(p => p.Label).Except(ship.Power.Keys).Any())
+        {
+            PowerLamps.Clear();
+            foreach (var k in ship.Power.Keys) PowerLamps.Add(new LampItem(k));
+        }
+        foreach (var lamp in PowerLamps) lamp.State = ship.Power.GetValueOrDefault(lamp.Label) ? "good" : "off";
 
         if (ship.HullPct is { } h)
             (Status, StatusTone) = h <= 0 ? ("VEHICLE DESTROYED", "bad")
                 : h <= 25 ? ($"HULL CRITICAL {h:0}%", "bad")
                 : h <= 60 ? ($"Hull damaged {h:0}%", "warn")
+                : MasterCaution ? ("Master caution", "bad")
                 : ("Systems nominal", "good");
     }
 
+    private double? _specSpeed;
+
+    /// <summary>Scale the speed dial from the ship's spec (SCM or max speed) when the wiki has it.</summary>
+    private void UpdateSpeedScale()
+    {
+        _specSpeed = null;
+        if (_ship.Spec is not { } spec) return;
+        foreach (var key in new[] { "max", "scm" })
+            foreach (var kv in spec.Specs.Where(s => s.Key.Contains("speed", StringComparison.OrdinalIgnoreCase) && s.Key.Contains(key, StringComparison.OrdinalIgnoreCase)))
+                if (double.TryParse(kv.Value.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && v is > 50 and < 3000)
+                {
+                    _specSpeed = v;
+                    SpeedMax = Math.Ceiling(v / 50) * 50;
+                    SpeedCaption = $"max {v:N0}";
+                    return;
+                }
+    }
     /// <summary>True when telemetry already provides what this OCR region reads.</summary>
     private bool CoveredByTelemetry(string purpose) =>
         HasLive && (purpose.Contains("shield") || purpose.Contains("hull") || purpose.Contains("health") ||
@@ -232,5 +329,14 @@ public sealed partial class FlightViewModel : FeatureViewModel
                 System.Globalization.CultureInfo.InvariantCulture, out var n) &&
             (purpose.Contains("shield") || purpose.Contains("hull") || purpose.Contains("fuel")) && n <= 100)
             item.Tone = n <= 25 ? "bad" : n <= 50 ? "warn" : "good";
+
+        // Feed the same instruments telemetry would.
+        if (!m.Success || !double.TryParse(m.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var v)) return;
+        if (purpose.Contains("hull")) HullPct = Math.Clamp(v, 0, 100);
+        else if (purpose.Contains("shield")) ShieldFront = ShieldBack = ShieldLeft = ShieldRight = Math.Clamp(v, 0, 100);
+        else if (purpose.Contains("quantum")) QuantumFuelPct = Math.Clamp(v, 0, 100);
+        else if (purpose.Contains("fuel")) HydrogenPct = Math.Clamp(v, 0, 100);
+        else if (purpose.Contains("speed")) Speed = v;
     }
 }

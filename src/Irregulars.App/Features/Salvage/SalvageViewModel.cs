@@ -63,7 +63,7 @@ public sealed partial class SalvageViewModel : FeatureViewModel
     public ObservableCollection<MaterialRow> MaterialPrices { get; } = new();
     public ObservableCollection<SalvageContractRow> Contracts { get; } = new();
 
-    [RelayCommand] private Task ReadScan() => _ocr.TriggerAsync(ScanPurpose);
+    [RelayCommand] private Task ReadScan() => _ocr.TriggerAsync(ScanPurpose, offerSetup: true);
 
     [RelayCommand]
     private void Classify() => Analyse(SignalInput);

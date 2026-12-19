@@ -12,7 +12,21 @@ using Irregulars.Core.State;
 
 namespace Irregulars.App.Features.Hauling;
 
-public sealed record StopRow(int Number, string Location, string Actions, string Aboard, bool IsNext, Brush Color);
+public sealed record StopRow(int Number, string Location, string Actions, string Aboard, bool IsNext, Brush Color, RouteStop Stop, bool IsHere);
+public sealed record DoneStopRow(string Location, string Actions, string Time);
+
+/// <summary>Boxes to load for one stop, with a small picture of each box.</summary>
+public sealed record ManifestRow(int Stop, string Destination, int Scu, string Boxes, IReadOnlyList<double> BoxWidths, Brush Color);
+
+/// <summary>One grid of the selected ship, editable on the page.</summary>
+public sealed partial class GridEdit : ObservableObject
+{
+    [ObservableProperty] private string _name = "Hold";
+    [ObservableProperty] private int _width = 2;
+    [ObservableProperty] private int _length = 4;
+    [ObservableProperty] private int _height = 1;
+    [ObservableProperty] private int _maxBox = 32;
+}
 public sealed record LegendRow(string Text, Brush Color);
 
 public sealed partial class HaulingViewModel : FeatureViewModel
@@ -65,6 +79,11 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     public ObservableCollection<CargoLine> Lines { get; } = new();
     public ObservableCollection<Contract> Contracts { get; } = new();
     public ObservableCollection<StopRow> Stops { get; } = new();
+    /// <summary>Stops ticked off this session, newest last, with what each changed so they can be undone.</summary>
+    public ObservableCollection<DoneStopRow> DoneStops { get; } = new();
+    private readonly Stack<List<(CargoLine Line, bool Loaded, int Delivered)>> _undo = new();
+    public ObservableCollection<ManifestRow> Manifest { get; } = new();
+    public ObservableCollection<GridEdit> GridEdits { get; } = new();
     public ObservableCollection<string> Warnings { get; } = new();
     public ObservableCollection<LegendRow> Legend { get; } = new();
     public IReadOnlyList<int> BoxSizes { get; } = new[] { 1, 2, 4, 8, 16, 24, 32 };
@@ -84,6 +103,108 @@ public sealed partial class HaulingViewModel : FeatureViewModel
     [ObservableProperty] private string? _packNote;
     [ObservableProperty] private string _newTitle = "";
     [ObservableProperty] private int _holdView; // 0 = all cargo, 1 = before stop 1, k + 1 = after stop k
+    [ObservableProperty] private double _routeProgress;
+    [ObservableProperty] private string _progressText = "";
+    [ObservableProperty] private bool _canUndo;
+    [ObservableProperty] private bool _gridVerified;
+    [ObservableProperty] private bool _showGrid;
+    [ObservableProperty] private string _gridSource = "";
+    [ObservableProperty] private string _gridSourceTone = "dim";
+    [ObservableProperty] private bool _editingGrid;
+    [ObservableProperty] private string? _gridEditNote;
+    [ObservableProperty] private bool _editVerified;
+
+    partial void OnShowGridChanged(bool value)
+    {
+        if (_plan is not null) BuildLoadPlan(_plan, _cap);
+    }
+
+    // ---------- Route progress ----------
+
+    /// <summary>Tick off a stop: its pick-ups are marked aboard and its deliveries delivered.</summary>
+    [RelayCommand]
+    private void CompleteStop(StopRow? row)
+    {
+        if (row is null) return;
+        var changes = new List<(CargoLine, bool, int)>();
+        foreach (var a in row.Stop.Actions)
+        {
+            var line = Lines.FirstOrDefault(l => l.Id == a.LineId);
+            if (line is null) continue;
+            changes.Add((line, line.Loaded, line.Delivered));
+            if (a.IsPickup) line.Loaded = true;
+            else line.Delivered = line.Scu;
+        }
+        if (changes.Count == 0) return;
+        _undo.Push(changes);
+        DoneStops.Add(new DoneStopRow(row.Location, row.Actions.Replace("\n", " · "), DateTime.Now.ToString("HH:mm")));
+        CanUndo = true;
+        _contracts.Touch();
+    }
+
+    [RelayCommand]
+    private void UndoStop()
+    {
+        if (_undo.Count == 0) return;
+        foreach (var (line, loaded, delivered) in _undo.Pop())
+        {
+            line.Loaded = loaded;
+            line.Delivered = delivered;
+        }
+        if (DoneStops.Count > 0) DoneStops.RemoveAt(DoneStops.Count - 1);
+        CanUndo = _undo.Count > 0;
+        _contracts.Touch();
+    }
+
+    // ---------- Cargo grid editing ----------
+
+    [RelayCommand]
+    private void EditGrid()
+    {
+        var cap = Capacity > 0 ? Capacity : (int)(SelectedShip?.Scu ?? 0);
+        var ship = _grids.For(SelectedShip?.Label, cap, SelectedShip?.MaxContainer ?? 32);
+        GridEdits.Clear();
+        foreach (var g in ship.Grids)
+            GridEdits.Add(new GridEdit { Name = g.Name, Width = g.Width, Length = g.Length, Height = g.Height, MaxBox = g.MaxBox });
+        EditVerified = !ship.Approximate;
+        GridEditNote = null;
+        EditingGrid = true;
+    }
+
+    [RelayCommand] private void AddGrid() => GridEdits.Add(new GridEdit { Name = $"Grid {GridEdits.Count + 1}", MaxBox = SelectedShip?.MaxContainer ?? 32 });
+
+    [RelayCommand] private void RemoveGrid(GridEdit? g) { if (g is not null) GridEdits.Remove(g); }
+
+    [RelayCommand] private void CancelGrid() => EditingGrid = false;
+
+    [RelayCommand]
+    private void SaveGrid()
+    {
+        if (SelectedShip is null) { GridEditNote = "Pick a ship first."; return; }
+        var grids = GridEdits.Where(g => g.Width > 0 && g.Length > 0 && g.Height > 0).ToList();
+        if (grids.Count == 0) { GridEditNote = "Add at least one grid with width, length and height above 0."; return; }
+        try
+        {
+            _grids.Save(new ShipGrids
+            {
+                Ship = SelectedShip.Label,
+                Approximate = !EditVerified,
+                Notes = EditVerified ? "Measured in game." : "Edited in the app, not yet checked in game.",
+                Grids = grids.Select(g => new CargoGridDef
+                {
+                    Name = string.IsNullOrWhiteSpace(g.Name) ? "Hold" : g.Name.Trim(),
+                    Width = g.Width, Length = g.Length, Height = g.Height,
+                    MaxBox = CargoPacker.BoxShapes.Keys.Where(k => k <= Math.Max(1, g.MaxBox)).DefaultIfEmpty(1).Max()
+                }).ToList()
+            });
+            EditingGrid = false;
+            if (EditVerified) ShowGrid = true;
+        }
+        catch (Exception ex)
+        {
+            GridEditNote = "Couldn't save: " + ex.Message;
+        }
+    }
 
     partial void OnHoldViewChanged(int value)
     {
@@ -191,8 +312,13 @@ public sealed partial class HaulingViewModel : FeatureViewModel
         {
             n++;
             var actions = string.Join("\n", s.Actions.Select(a => $"{a.Kind} {a.Scu} SCU {a.Commodity}"));
-            Stops.Add(new StopRow(n, s.Location, actions, $"{s.ScuAboardAfter} SCU aboard", n == 1, CargoGridView.StopBrush(n)));
+            var here = CurrentLocation.Length > 0 && (Irregulars.Core.Telemetry.Names.Normalize(CurrentLocation).Contains(Irregulars.Core.Telemetry.Names.Normalize(s.Location))
+                                                     || Irregulars.Core.Telemetry.Names.Normalize(s.Location).Contains(Irregulars.Core.Telemetry.Names.Normalize(CurrentLocation)));
+            Stops.Add(new StopRow(n, s.Location, actions, $"{s.ScuAboardAfter} SCU aboard", n == 1, CargoGridView.StopBrush(n), s, here));
         }
+        var total = DoneStops.Count + plan.Stops.Count;
+        RouteProgress = total == 0 ? 0 : 100.0 * DoneStops.Count / total;
+        ProgressText = total == 0 ? "" : $"{DoneStops.Count} of {total} stops done";
         Summary = plan.Stops.Count == 0
             ? "No undelivered cargo. Accept hauling contracts in game, or add cargo by hand below."
             : $"{plan.Stops.Count} stops · peak load {plan.PeakScu} SCU of {cap} · travel effort {plan.TotalEffort:0.#}";
@@ -235,16 +361,35 @@ public sealed partial class HaulingViewModel : FeatureViewModel
 
         if (items.Count == 0 || cap <= 0)
         {
+            Manifest.Clear();
             LoadPlan = null;
             PackNote = aboard is not null && cap > 0 && plan.Stops.Count > 0 ? "Hold is empty at this point." : null;
             return;
         }
 
         var ship = _grids.For(SelectedShip?.Label, cap, SelectedShip?.MaxContainer ?? 32);
+        var listed = _grids.Find(SelectedShip?.Label);
+        GridVerified = listed is { Approximate: false };
+        (GridSource, GridSourceTone) = listed is null
+            ? ("No grid on file for this ship: the diagram is a generic box of the right size.", "warn")
+            : listed.Approximate
+                ? ("Grid on file is an estimate, not measured in game.", "warn")
+                : ("Grid measured in game.", "good");
+
+        // Box manifest: always right, whatever the hold's shape.
+        Manifest.Clear();
+        var shipMax = ship.Grids.Count == 0 ? 32 : ship.Grids.Max(g => g.MaxBox);
+        foreach (var g in items.GroupBy(i => i.Stop).OrderByDescending(g => g.Key))
+        {
+            var boxes = g.SelectMany(i => CargoPacker.SplitIntoBoxes(i.Scu, Math.Min(i.MaxBox, shipMax))).OrderByDescending(b => b).ToList();
+            var text = string.Join("  ", boxes.GroupBy(b => b).Select(b => $"{b.Count()}×{b.Key}"));
+            Manifest.Add(new ManifestRow(g.Key, g.First().Destination, g.Sum(i => i.Scu), text,
+                boxes.Select(b => 8 + Math.Sqrt(b) * 7.0).ToList(), CargoGridView.StopBrush(g.Key)));
+        }
+
         var result = CargoPacker.Pack(ship, items);
-        LoadPlan = result;
+        LoadPlan = GridVerified || ShowGrid ? result : null;
         var notes = new List<string>();
-        if (ship.Approximate) notes.Add(ship.Notes ?? "Grid layout is approximate; correct it in cargo_grids.json.");
         if (result.UnplacedScu > 0) notes.Add($"{result.UnplacedScu} SCU doesn't fit; split the run or use a bigger ship.");
         if (aboard is null && plan.Stops.Any(s => s.Actions.Any(a => a.IsPickup)))
             notes.Add("Shows the hold with everything aboard; cargo picked up mid-route goes in the matching colour's spots. Pick a stop above to see the hold at that point.");

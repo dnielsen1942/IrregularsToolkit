@@ -6,74 +6,116 @@
              xmlns:c="clr-namespace:Irregulars.App.Controls"
              xmlns:local="clr-namespace:Irregulars.App.Features.Flight"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance local:FlightViewModel}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="LampTemplate" DataType="{x:Type local:LampItem}">
+            <c:Lamp Label="{Binding Label}" State="{Binding State}"/>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="WrapItems">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,8,0">
-            <TextBlock Style="{StaticResource Heading}" Text="Flight" Margin="0,0,0,12"/>
+            <!-- Header: ship, status, telemetry source -->
+            <DockPanel Margin="0,0,0,10">
+                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LiveSource}" Foreground="{Binding LiveTone, Converter={StaticResource ToneBrush}}"
+                               FontSize="{DynamicResource Font.Size.Small}"/>
+                </Border>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Heading}" Text="Flight" VerticalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding ShipName}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusTone, Converter={StaticResource ToneBrush}}"
+                               FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Center"
+                               Visibility="{Binding InShip, Converter={StaticResource BoolVis}}"/>
+                </StackPanel>
+            </DockPanel>
 
             <Border Style="{StaticResource Panel}" Visibility="{Binding InShip, Converter={StaticResource NotBoolVis}}">
                 <TextBlock Style="{StaticResource Note}"
-                           Text="Not at the controls of a ship. Ship readouts appear here when the game log shows you taking the pilot seat."/>
+                           Text="Not at the controls of a ship. The instruments come alive when you take a pilot seat (live telemetry, or screen reading if you've set it up)."/>
             </Border>
 
-            <StackPanel Visibility="{Binding InShip, Converter={StaticResource BoolVis}}">
-                <Border Style="{StaticResource PanelAccent}">
+            <!-- Instruments -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Shields and hull -->
+                <Border Style="{StaticResource PanelAccent}" Margin="0,0,10,10">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource ValueLarge}" Text="{Binding ShipName}"/>
-                        <TextBlock Text="{Binding Status}" Foreground="{Binding StatusTone, Converter={StaticResource ToneBrush}}"
-                                   FontWeight="SemiBold" Margin="0,4,0,8"/>
-                        <WrapPanel>
-                            <c:Readout Label="Quantum fuel" Value="{Binding QuantumFuel}" Size="Normal"/>
-                            <c:Readout Label="Hydrogen fuel" Value="{Binding HydrogenFuel}" Size="Normal"/>
-                            <c:Readout Label="Landing pad" Value="{Binding Pad}" Size="Normal"/>
-                            <c:Readout Label="Dimensions" Value="{Binding Size}" Size="Normal"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Shields &amp; hull"/>
+                        <c:ShieldDisplay Front="{Binding ShieldFront}" Back="{Binding ShieldBack}" Left="{Binding ShieldLeft}"
+                                         Right="{Binding ShieldRight}" Hull="{Binding HullPct}" Width="230" Height="236"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Speed, fuel, altitude -->
+                <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Flight"/>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <c:ArcGauge Label="Speed" Value="{Binding Speed}" Maximum="{Binding SpeedMax}" Unit="m/s" Tone="info"
+                                        Caption="{Binding SpeedCaption}" Width="150" Height="140" HorizontalAlignment="Left"/>
+                            <c:BarGauge Grid.Column="1" Label="H₂" Vertical="True" Value="{Binding HydrogenPct}" Width="54" Height="140"/>
+                            <c:BarGauge Grid.Column="2" Label="QT fuel" Vertical="True" Value="{Binding QuantumFuelPct}" Width="60" Height="140"/>
+                        </Grid>
+                        <WrapPanel Margin="0,8,0,0">
+                            <c:Readout Label="Altitude" Value="{Binding Altitude}" Size="Normal"/>
+                            <c:Readout Label="Above ground" Value="{Binding RadarAltitude}" Tone="{Binding RadarTone}" Size="Normal"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
-            </StackPanel>
+
+                <!-- Warnings -->
+                <Border Grid.Column="2" Style="{StaticResource Panel}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <c:Lamp DockPanel.Dock="Right" Label="Master caution" State="{Binding CautionState}" Margin="0" MinWidth="120"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Warnings" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Warnings}" ItemTemplate="{StaticResource LampTemplate}" ItemsPanel="{StaticResource WrapItems}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Mode" Margin="0,8,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Modes}" ItemTemplate="{StaticResource LampTemplate}" ItemsPanel="{StaticResource WrapItems}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Heading and quantum -->
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,10">
+                <StackPanel>
+                    <c:HeadingTape Heading="{Binding Heading}"/>
+                    <StackPanel Visibility="{Binding QuantumText, Converter={StaticResource NotNullVis}}" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding QuantumText}" Foreground="{DynamicResource Brush.Info}" FontWeight="SemiBold"/>
+                        <c:BarGauge Label="Spool" Value="{Binding QuantumSpool}" Tone="info" Margin="0,4,0,0"
+                                    Visibility="{Binding QuantumSpool, Converter={StaticResource NotNullVis}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Power -->
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,10" Visibility="{Binding PowerLamps.Count, Converter={StaticResource NotNullVis}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Power (lit = on)" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding PowerLamps}" ItemTemplate="{StaticResource LampTemplate}" ItemsPanel="{StaticResource WrapItems}"/>
+                </StackPanel>
+            </Border>
 
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <Border Style="{StaticResource PanelAccent}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Label}" Text="Ship status"/>
-                            <TextBlock Style="{StaticResource Note}" Text="{Binding LiveSource}" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding Telemetry}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type local:LiveValue}">
-                                        <DockPanel Margin="0,2">
-                                            <TextBlock Text="{Binding Name}" Width="140" Style="{StaticResource Dim}"/>
-                                            <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"
-                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Panel}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Label}" Text="Screen-read HUD values (OCR fallback)"/>
-                            <ItemsControl ItemsSource="{Binding Live}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type local:LiveValue}">
-                                        <DockPanel Margin="0,3">
-                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Time}" Margin="8,0,0,0"/>
-                                            <TextBlock Text="{Binding Name}" Width="140" Style="{StaticResource Dim}"/>
-                                            <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"
-                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Style="{StaticResource Note}" Visibility="{Binding Live.Count, Converter={StaticResource NullVis}}"
-                                       Text="Hull, shields, fuel and speed come from the game's live telemetry (Settings › Live telemetry). Screen reading is only needed for HUD values telemetry doesn't cover: draw a region in Settings › Screen reading with a purpose starting with 'flight.'. Regions for values telemetry already provides are ignored while it's live."/>
-                        </StackPanel>
-                    </Border>
-
+                <StackPanel Margin="0,0,10,0">
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Label}" Text="Damage taken"/>
@@ -81,8 +123,9 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,2">
+                                            <Rectangle Width="4" Fill="{Binding Tone, Converter={StaticResource ToneBrush}}" Margin="0,0,8,0"/>
                                             <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Brush.TextDim}" Text="{Binding Time}" Width="72"/>
-                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                            <TextBlock Text="{Binding Text}"/>
                                         </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -92,16 +135,61 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Panel}" Visibility="{Binding Specs.Count, Converter={StaticResource NotNullVis}}">
+                    <Border Style="{StaticResource Panel}" Visibility="{Binding Live.Count, Converter={StaticResource NotNullVis}}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Label}" Text="Ship performance (Star Citizen Wiki)"/>
-                            <ItemsControl ItemsSource="{Binding Specs}">
+                            <TextBlock Style="{StaticResource Label}" Text="Screen-read HUD values"/>
+                            <ItemsControl ItemsSource="{Binding Live}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,1">
-                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"/>
-                                            <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}" Margin="0,0,8,0"/>
+                                    <DataTemplate DataType="{x:Type local:LiveValue}">
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Time}" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" Width="140" Style="{StaticResource Dim}"/>
+                                            <TextBlock Style="{StaticResource Value}" Text="{Binding Text}"
+                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
                                         </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Ship"/>
+                            <WrapPanel>
+                                <c:Readout Label="Quantum fuel" Value="{Binding QuantumFuel}" Size="Normal"/>
+                                <c:Readout Label="Hydrogen fuel" Value="{Binding HydrogenFuel}" Size="Normal"/>
+                                <c:Readout Label="Landing pad" Value="{Binding Pad}" Size="Normal"/>
+                                <c:Readout Label="Dimensions" Value="{Binding Size}" Size="Normal"/>
+                            </WrapPanel>
+                            <Expander Header="Performance (Star Citizen Wiki)" Margin="0,6,0,0"
+                                      Visibility="{Binding Specs.Count, Converter={StaticResource NotNullVis}}">
+                                <ItemsControl ItemsSource="{Binding Specs}" Margin="0,4,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,1">
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Value}"/>
+                                                <TextBlock Style="{StaticResource Dim}" Text="{Binding Name}" Margin="0,0,8,0"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Screen reading (when telemetry isn't live)"/>
+                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                       Text="Live telemetry fills the instruments by itself. Without it, drag a box around each HUD value once and the gauges read it from the screen."/>
+                            <ItemsControl ItemsSource="{Binding OcrTargets}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:OcrTarget}">
+                                        <Button Style="{StaticResource GhostButton}" Content="{Binding Label}" Margin="0,0,6,6"
+                                                Command="{Binding DataContext.SetUpOcrCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -128,7 +216,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Style="{StaticResource Note}" Text="Edit these in flight_reference.json (Settings → Data files)."/>
+                        <TextBlock Style="{StaticResource Note}" Text="Edit these in flight_reference.json (Settings › Data files)."/>
                     </StackPanel>
                 </Border>
             </Grid>

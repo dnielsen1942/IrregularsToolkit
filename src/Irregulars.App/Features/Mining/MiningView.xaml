@@ -107,12 +107,39 @@
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding ScansThisSession, StringFormat=Scans read: {0}}"/>
                         <TextBlock Style="{StaticResource Label}" Text="Last scan"/>
                     </DockPanel>
-                    <WrapPanel>
-                        <c:Readout Label="Rock" Value="{Binding RockType}"/>
-                        <c:Readout Label="Mass" Value="{Binding Mass}"/>
-                        <c:Readout Label="Resistance" Value="{Binding Resistance}" Tone="{Binding ResistanceTone}"/>
-                        <c:Readout Label="Instability" Value="{Binding Instability}" Tone="{Binding InstabilityTone}"/>
-                    </WrapPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <WrapPanel>
+                            <c:Readout Label="Rock" Value="{Binding RockType}"/>
+                            <c:Readout Label="Mass" Value="{Binding Mass}"/>
+                        </WrapPanel>
+                        <c:BarGauge Grid.Column="1" Label="Resistance" Value="{Binding ResistanceValue}" ValueText="{Binding Resistance}"
+                                    Tone="{Binding ResistanceTone}" Margin="0,4,16,0" VerticalAlignment="Top"/>
+                        <c:BarGauge Grid.Column="2" Label="Instability" Value="{Binding InstabilityValue}" ValueText="{Binding Instability}"
+                                    Tone="{Binding InstabilityTone}" Margin="0,4,0,0" VerticalAlignment="Top"/>
+                    </Grid>
+                    <StackPanel Visibility="{Binding Composition.Count, Converter={StaticResource NotNullVis}}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Composition"/>
+                        <c:StackedBar Segments="{Binding Composition}" Height="22" Margin="0,2,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Composition}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                        <Rectangle Width="10" Height="10" Fill="{Binding Tone, Converter={StaticResource ToneBrush}}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}"/>
+                                        <TextBlock Style="{StaticResource Value}" Text="{Binding Percent, StringFormat={} {0:0.#}%}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <TextBlock Text="{Binding Verdict}" Foreground="{Binding VerdictTone, Converter={StaticResource ToneBrush}}"
                                FontWeight="SemiBold" Margin="0,4,0,8" TextWrapping="Wrap"/>
                     <DataGrid ItemsSource="{Binding Ores}" MaxHeight="300">
@@ -130,7 +157,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
-                               Text="Set up a 'mining.scan' region in Settings → Screen reading around the scan panel (mass, resistance, instability and the ore list), and optionally a hotkey. Resistance/instability colours are rough guides; laser setup matters."/>
+                               Text="Press Read scan with the rock's scan panel on screen. The first time, it asks you to drag a box around the panel (mass, resistance, instability and the ore list); after that it reads straight away, or on a keybind from Settings › OCR keybinds. Resistance/instability colours are rough guides; laser setup matters."/>
                     <Expander Header="Raw OCR text" Margin="0,6,0,0" Foreground="{DynamicResource Brush.TextDim}">
                         <TextBox Style="{StaticResource MonoBox}" Text="{Binding RawText, Mode=OneWay}" IsReadOnly="True"
                                  TextWrapping="Wrap" MinHeight="60" AcceptsReturn="True"/>
@@ -165,9 +192,8 @@
                     </WrapPanel>
                     <TextBlock Text="{Binding BreakVerdict}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{Binding BreakTone, Converter={StaticResource ToneBrush}}"/>
-                    <ProgressBar Height="6" Margin="0,6,0,6" Minimum="0" Maximum="100" Value="{Binding UtilizationBar, Mode=OneWay}"
-                                 Background="{DynamicResource Brush.Border}" BorderThickness="0"
-                                 Foreground="{Binding UtilizationTone, Converter={StaticResource ToneBrush}}"/>
+                    <c:BarGauge Label="Laser load (100% = just enough power)" Value="{Binding UtilizationGauge}" ValueText="{Binding Utilization}"
+                                Tone="{Binding UtilizationTone}" Marker="100" Maximum="110" Height="38" Margin="0,8,0,8"/>
                     <WrapPanel>
                         <c:Readout Label="Power needed" Value="{Binding RequiredPower}"/>
                         <c:Readout Label="Power available" Value="{Binding AvailablePower}"/>

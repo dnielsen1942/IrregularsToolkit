@@ -6,6 +6,7 @@ using Irregulars.App.Modules;
 using Irregulars.Core.Events;
 using Irregulars.Core.State;
 using Irregulars.Core.Telemetry;
+using Irregulars.Core.Telemetry.Live;
 
 namespace Irregulars.App.Features.Combat;
 
@@ -18,9 +19,17 @@ public sealed partial class CombatViewModel : FeatureViewModel
     private readonly GameState _state;
     private readonly ActiveShip _ship;
 
-    public CombatViewModel(GameState state, ActiveShip ship, EventBus bus)
+    public CombatViewModel(GameState state, ActiveShip ship, EventBus bus, GameTelemetryClient live)
     {
-        _state = state;
+        Action<LiveSnapshot> onLive = snap =>
+        {
+            if (DateTimeOffset.Now - _lastLive < TimeSpan.FromMilliseconds(250)) return;
+            _lastLive = DateTimeOffset.Now;
+            OnUi(() => ApplyLive(snap));
+        };
+        live.Updated += onLive;
+        OnCleanup(() => live.Updated -= onLive);
+        ApplyLive(live.Current);        _state = state;
         _ship = ship;
         var refresh = Debounced(Refresh);
         Action<StateArea> onState = a => { if (a is StateArea.Combat or StateArea.Vehicle or StateArea.Session) refresh(); };
@@ -44,6 +53,51 @@ public sealed partial class CombatViewModel : FeatureViewModel
     [ObservableProperty] private string? _lastDeath;
     [ObservableProperty] private string? _lastDeathDetail;
     [ObservableProperty] private bool _onlyMine = true;
+
+    // ---- Live ship status in a fight (5.0 telemetry) ----
+    private DateTimeOffset _lastLive;
+    [ObservableProperty] private bool _hasLiveShip;
+    [ObservableProperty] private double? _hullPct;
+    [ObservableProperty] private double? _shieldFront;
+    [ObservableProperty] private double? _shieldBack;
+    [ObservableProperty] private double? _shieldLeft;
+    [ObservableProperty] private double? _shieldRight;
+    [ObservableProperty] private double? _speed;
+    [ObservableProperty] private double _speedMax = 300;
+    [ObservableProperty] private int _crimeStat;
+    [ObservableProperty] private string _zone = "";
+    [ObservableProperty] private string _zoneTone = "";
+
+    /// <summary>Threat and damage lamps that matter in a fight. Dark = nominal.</summary>
+    public ObservableCollection<LampItem> Threats { get; } = new(
+        new[] { "Missile", "Hit", "Shields", "Weapons", "Power", "Thrusters", "Cooling", "Proximity" }.Select(n => new LampItem(n)));
+
+    private void ApplyLive(LiveSnapshot snap)
+    {
+        var ship = snap.IsLive ? snap.Ship : null;
+        HasLiveShip = ship is not null;
+        CrimeStat = snap.Player?.CrimeStat ?? 0;
+        (Zone, ZoneTone) = snap.Player?.Location is { } loc
+            ? (loc.ArmisticeZone ? "Armistice zone: weapons locked" : loc.Jurisdiction ?? "", loc.ArmisticeZone ? "good" : "")
+            : ("", "");
+        if (ship is null)
+        {
+            foreach (var l in Threats) l.State = "off";
+            return;
+        }
+        HullPct = ship.HullPct;
+        double? Face(string name) => ship.ShieldFaces.Where(f => f.Face == name).Select(f => (double?)f.Pct).FirstOrDefault() ?? ship.ShieldPct;
+        ShieldFront = Face("Front");
+        ShieldBack = Face("Back");
+        ShieldLeft = Face("Left");
+        ShieldRight = Face("Right");
+        Speed = ship.SpeedMs;
+        if (ship.SpeedMs > SpeedMax * 0.95) SpeedMax = Math.Ceiling(ship.SpeedMs * 1.25 / 50) * 50;
+        foreach (var lamp in Threats)
+            lamp.State = ship.Annunciators.TryGetValue(lamp.Label, out var w)
+                ? w switch { Warning.Major => "bad", Warning.Minor => "warn", _ => "off" }
+                : "off";
+    }
 
     public ObservableCollection<FeedRow> Feed { get; } = new();
     public ObservableCollection<Tally> Nemeses { get; } = new();

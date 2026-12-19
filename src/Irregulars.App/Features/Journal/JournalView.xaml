@@ -54,11 +54,35 @@
                             <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding LedgerPeriod}" Width="120" Margin="0,0,6,0"/>
                             <Button Content="Export CSV" Command="{Binding ExportLedgerCommand}"/>
                         </StackPanel>
-                        <WrapPanel>
-                            <c:Readout Label="Income" Value="{Binding Income}" Unit="aUEC" Tone="good"/>
-                            <c:Readout Label="Expenses" Value="{Binding Expenses}" Unit="aUEC" Tone="bad"/>
-                            <c:Readout Label="Net" Value="{Binding Net}" Unit="aUEC" Tone="{Binding NetTone}"/>
-                        </WrapPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <c:Readout Label="Net" Value="{Binding Net}" Unit="aUEC" Tone="{Binding NetTone}" Size="Large" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Margin="16,0,16,0">
+                                <c:BarGauge Label="Income" Value="{Binding IncomeShare}" ValueText="{Binding Income}" Tone="good" Height="32"/>
+                                <c:StackedBar Segments="{Binding IncomeSlices}" Height="8" Margin="0,2,0,8"
+                                              ToolTip="Income by category"/>
+                                <c:BarGauge Label="Expenses" Value="{Binding ExpenseShare}" ValueText="{Binding Expenses}" Tone="bad" Height="32"/>
+                                <c:StackedBar Segments="{Binding ExpenseSlices}" Height="8" Margin="0,2,0,6"
+                                              ToolTip="Expenses by category"/>
+                                <ItemsControl ItemsSource="{Binding IncomeSlices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                                <Rectangle Width="9" Height="9" Fill="{Binding Tone, Converter={StaticResource ToneBrush}}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding Name}"/>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding Amount, StringFormat={} {0}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
                     </DockPanel>
                 </Border>
 
@@ -74,17 +98,7 @@
                         </StackPanel>
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Style="{StaticResource Label}" Text="Category"/>
-                            <ComboBox IsEditable="True" Text="{Binding NewCategory}" Width="130">
-                                <ComboBoxItem Content="Contract"/>
-                                <ComboBoxItem Content="Trading"/>
-                                <ComboBoxItem Content="Mining"/>
-                                <ComboBoxItem Content="Salvage"/>
-                                <ComboBoxItem Content="Bounty"/>
-                                <ComboBoxItem Content="Repairs &amp; fuel"/>
-                                <ComboBoxItem Content="Shopping"/>
-                                <ComboBoxItem Content="Fines"/>
-                                <ComboBoxItem Content="Other"/>
-                            </ComboBox>
+                            <ComboBox IsEditable="True" Text="{Binding NewCategory}" ItemsSource="{Binding LedgerCategories}" Width="130"/>
                         </StackPanel>
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Style="{StaticResource Label}" Text="Description"/>
@@ -98,15 +112,29 @@
                 <Border Grid.Row="2" Style="{StaticResource Panel}">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Note}" Margin="0,6,0,0"
-                                   Text="Shop purchases and commodity trades found in Game.log are added automatically (Source = Game.log). Contract payouts aren't in the log, so add those here."/>
-                        <DataGrid ItemsSource="{Binding Ledger}" SelectedItem="{Binding SelectedEntry}">
+                                   TextWrapping="Wrap"
+                                   Text="Added automatically: shop purchases and commodity trades from Game.log (described with the item or commodity), and, with 5.0 live telemetry, contract rewards (the wallet rise after a contract completes, described with the contract's title). Double-click a Category or Description cell to change it; press Enter to save."/>
+                        <DataGrid ItemsSource="{Binding Ledger}" SelectedItem="{Binding SelectedEntry}" IsReadOnly="False"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" RowEditEnding="LedgerRowEditEnding">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Time" Binding="{Binding Time, StringFormat=MM-dd HH:mm}" Width="100"/>
-                                <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="80"/>
-                                <DataGridTextColumn Header="Amount" Binding="{Binding Signed, StringFormat=N0}" Width="110"/>
-                                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="110"/>
-                                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"/>
-                                <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="80"/>
+                                <DataGridTextColumn Header="Time" Binding="{Binding Time, StringFormat=MM-dd HH:mm}" Width="100" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="80" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Amount" Binding="{Binding Signed, StringFormat=N0}" Width="110" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="Category ✎" Width="130" SortMemberPath="Category">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Category}" Padding="4,0" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox IsEditable="True" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}"
+                                                      ItemsSource="{Binding DataContext.LedgerCategories, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Description ✎" Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="80" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>

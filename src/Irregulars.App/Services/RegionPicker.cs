@@ -22,7 +22,7 @@ public sealed class RegionPicker : Window
     private readonly TextBlock _hint;
     private Point? _start;
 
-    private RegionPicker(BitmapSource shot, Rect virtualScreen)
+    private RegionPicker(BitmapSource shot, Rect virtualScreen, string? hint)
     {
         _virtual = virtualScreen;
         WindowStyle = WindowStyle.None;
@@ -46,7 +46,7 @@ public sealed class RegionPicker : Window
         };
         _hint = new TextBlock
         {
-            Text = "Drag a box around the text to read.  Esc to cancel.",
+            Text = (hint ?? "Drag a box around the text to read.") + "   ·   Esc to cancel",
             Foreground = Brushes.White,
             Background = new SolidColorBrush(Color.FromArgb(200, 20, 20, 20)),
             Padding = new Thickness(10, 6, 10, 6),
@@ -96,7 +96,7 @@ public sealed class RegionPicker : Window
     public Rect? Result { get; private set; }
 
     /// <summary>Hide the app, snapshot the screen, and let the user drag out a region.</summary>
-    public static Rect? Pick(Window owner)
+    public static Rect? Pick(Window owner, string? hint = null)
     {
         var prev = owner.WindowState;
         owner.WindowState = WindowState.Minimized;
@@ -105,7 +105,7 @@ public sealed class RegionPicker : Window
             Thread.Sleep(350); // let the minimize animation finish so we don't capture ourselves
             var vs = ScreenCapture.VirtualScreen;
             using var bmp = ScreenCapture.Capture(vs);
-            var picker = new RegionPicker(ToSource(bmp), vs);
+            var picker = new RegionPicker(ToSource(bmp), vs, hint);
             return picker.ShowDialog() == true ? picker.Result : null;
         }
         finally

@@ -1,25 +1,32 @@
 namespace Irregulars.Core.Settings;
 
-public sealed record OcrFeature(string Purpose, string Title, string Page);
+/// <summary>A screen-reading feature: what it's for, where it shows up, and what to draw the box around.</summary>
+/// <param name="AutoMs">Default auto-read interval for a new region (0 = read on a button or key only).</param>
+public sealed record OcrFeature(string Purpose, string Title, string Page, string Hint = "the text to read", int AutoMs = 0);
 
 /// <summary>The screen-reading features and how each one gets triggered.</summary>
 public static class OcrFeatures
 {
     public static readonly IReadOnlyList<OcrFeature> All = new OcrFeature[]
     {
-        new("mining.scan", "Mining scan panel", "Mining"),
-        new("mining.signal", "Radar signature", "Mining"),
-        new("refinery.jobs", "Refinery work order", "Refinery"),
-        new("salvage.scan", "Salvage scan", "Salvage"),
-        new("trading.terminal", "Commodity terminal prices", "Trading"),
-        new("combat.target", "Combat target", "Combat"),
-        new("flight.speed", "Speed", "Flight"),
-        new("flight.shield", "Shields", "Flight"),
-        new("flight.hull", "Hull", "Flight"),
-        new("flight.fuel", "Fuel", "Flight"),
-        new("flight.quantum", "Quantum", "Flight")
+        new("mining.scan", "Mining scan panel", "Mining", "the rock scan panel: mass, resistance, instability and the composition list"),
+        new("mining.signal", "Radar signature", "Mining", "the signature number shown when you ping (RS value)"),
+        new("refinery.jobs", "Refinery work order", "Refinery", "the refinery terminal's work order: ores, method, time and cost"),
+        new("salvage.scan", "Salvage scan", "Salvage", "the salvage scan panel of your target"),
+        new("trading.terminal", "Commodity terminal prices", "Trading", "the commodity list on the trade terminal (names and prices)"),
+        new("combat.target", "Combat target", "Combat", "the target info box (name, distance, shields)"),
+        new("flight.speed", "Speed", "Flight", "the speed number on your HUD (m/s)", 1000),
+        new("flight.shield", "Shields", "Flight", "the shield percentage on your HUD", 1000),
+        new("flight.hull", "Hull", "Flight", "the hull percentage on your HUD", 1000),
+        new("flight.fuel", "Fuel", "Flight", "the hydrogen fuel percentage on your HUD", 2000),
+        new("flight.quantum", "Quantum", "Flight", "the quantum fuel percentage on your HUD", 2000)
     };
 
+    public static OcrFeature? Find(string purpose) => All.FirstOrDefault(f => f.Purpose == purpose);
+
+    /// <summary>True when an enabled region with a real screen area exists for this purpose.</summary>
+    public static bool IsSetUp(string purpose, IEnumerable<OcrRegion> regions) =>
+        regions.Any(r => r.Enabled && r.Purpose == purpose && r.Width > 0 && r.Height > 0);
     public static IReadOnlyList<string> Purposes { get; } = All.Select(f => f.Purpose).ToList();
 
     /// <summary>

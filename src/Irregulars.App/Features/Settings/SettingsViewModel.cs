@@ -24,9 +24,10 @@ public sealed partial class SettingsViewModel : FeatureViewModel
     private readonly OcrScheduler _scheduler;
     private readonly DataFiles _data;
     private readonly AppPaths _paths;
+    private readonly OcrSetup _setup;
 
     public SettingsViewModel(SettingsStore settings, GameLogSource log, ThemeManager theme, ModuleRegistry registry,
-        OcrService ocr, OcrScheduler scheduler, DataFiles data, AppPaths paths)
+        OcrService ocr, OcrScheduler scheduler, DataFiles data, AppPaths paths, OcrSetup setup)
     {
         _settings = settings;
         _log = log;
@@ -35,6 +36,10 @@ public sealed partial class SettingsViewModel : FeatureViewModel
         _scheduler = scheduler;
         _data = data;
         _paths = paths;
+        _setup = setup;
+        Action onSetup = () => OnUi(ReloadRegions);
+        setup.Changed += onSetup;
+        OnCleanup(() => setup.Changed -= onSetup);
 
         var s = settings.Current;
         _gameLogPath = s.GameLogPath ?? "";
@@ -204,6 +209,23 @@ public sealed partial class SettingsViewModel : FeatureViewModel
     [ObservableProperty] private RegionItem? _selectedRegion;
     [ObservableProperty] private string _ocrText = "";
     [ObservableProperty] private ImageSource? _ocrPreview;
+
+    /// <summary>Guided setup for one feature (Quick setup list and OCR keybinds rows).</summary>
+    [RelayCommand]
+    private async Task SetUpFeature(FeatureKeyRow? row)
+    {
+        if (row is null) return;
+        await _setup.SetUpAsync(row.Purpose);
+    }
+
+    private void ReloadRegions()
+    {
+        var keepId = SelectedRegion?.Model.Id;
+        Regions.Clear();
+        foreach (var r in _settings.Current.OcrRegions) Regions.Add(new RegionItem(r, _settings));
+        SelectedRegion = Regions.FirstOrDefault(r => r.Model.Id == keepId) ?? Regions.LastOrDefault();
+        foreach (var k in FeatureKeys) k.Refresh();
+    }
 
     [RelayCommand]
     private void AddRegion()

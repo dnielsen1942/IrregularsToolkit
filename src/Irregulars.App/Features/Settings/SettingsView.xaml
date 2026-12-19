@@ -165,7 +165,7 @@
         </TabItem>
 
         <!-- ================= Screen reading ================= -->
-        <TabItem Header="Screen reading">
+        <TabItem Header="Screen reading (OCR)">
             <Grid Margin="0,0,8,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="240"/>
@@ -175,7 +175,61 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <TextBlock Grid.ColumnSpan="2" Text="{Binding OcrStatus}" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+                <StackPanel Grid.ColumnSpan="2">
+                    <Border Style="{StaticResource PanelAccent}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Quick setup: one click per feature"/>
+                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Have the game on screen, press Set up, then drag a box around the text it names. You'll see what was read before it's saved. Fine-tune boxes in the list below. The read buttons on each page (Read scan, Read work order…) also start this when nothing is set up yet."/>
+                            <ItemsControl ItemsSource="{Binding FeatureKeys}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:FeatureKeyRow}">
+                                        <DockPanel Margin="0,2,16,2" ToolTip="{Binding Hint}">
+                                            <Button DockPanel.Dock="Right" Width="86" Content="{Binding SetupLabel}"
+                                                    Command="{Binding DataContext.SetUpFeatureCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource AccentButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSetUp}" Value="True">
+                                                                <Setter Property="Background" Value="Transparent"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.TextDim}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="{DynamicResource Brush.Border}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSetUp}" Value="True">
+                                                                <Setter Property="Fill" Value="{DynamicResource Brush.Good}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock>
+                                                    <Run Text="{Binding Page, Mode=OneWay}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                                    <Run Text="›" Foreground="{DynamicResource Brush.TextDim}"/>
+                                                    <Run Text="{Binding Title, Mode=OneWay}"/>
+                                                </TextBlock>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding AreaText}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding OcrStatus}" Style="{StaticResource Note}" Margin="2,0,0,8"/>
+                    <TextBlock Style="{StaticResource Label}" Text="All screen areas (advanced)" Margin="2,0,0,4"/>
+                </StackPanel>
 
                 <Border Grid.Row="1" Style="{StaticResource Panel}">
                     <DockPanel>
@@ -298,8 +352,13 @@
                                                      Visibility="{Binding CanSet, Converter={StaticResource BoolVis}}"/>
                                         <TextBlock Grid.Column="2" Style="{StaticResource Note}" Text="Already triggered" VerticalAlignment="Center"
                                                    Visibility="{Binding CanSet, Converter={StaticResource NotBoolVis}}"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center"
-                                                   Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        <DockPanel Grid.Column="3">
+                                            <Button DockPanel.Dock="Right" Content="{Binding SetupLabel}" Width="86" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding DataContext.SetUpFeatureCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="Drag a box over the game for this feature"/>
+                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"/>
+                                        </DockPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

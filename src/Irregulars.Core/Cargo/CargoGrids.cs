@@ -76,6 +76,31 @@ public sealed class CargoGridLibrary
         return Generic(shipName ?? "Ship", (int)Math.Round(scuFallback), maxBoxFallback);
     }
 
+    /// <summary>The listed layout for a ship, or null when it isn't in cargo_grids.json.</summary>
+    public ShipGrids? Find(string? shipName)
+    {
+        var n = Names.Normalize(shipName);
+        if (n.Length == 0) return null;
+        return _ships.FirstOrDefault(s => Names.Normalize(s.Ship) == n)
+               ?? _ships.FirstOrDefault(s => n.EndsWith(Names.Normalize(s.Ship)) || Names.Normalize(s.Ship).EndsWith(n));
+    }
+
+    /// <summary>
+    /// Saves a ship's layout into the user's copy of cargo_grids.json (replacing any entry with
+    /// the same ship name). The bundled file is never touched.
+    /// </summary>
+    public void Save(ShipGrids ship)
+    {
+        var path = _data.EnsureOverride(File);
+        var file = System.IO.File.Exists(path) ? Json.Read<CargoGridFile>(path) ?? new CargoGridFile() : new CargoGridFile();
+        var key = Names.Normalize(ship.Ship);
+        file.Ships.RemoveAll(s => Names.Normalize(s.Ship) == key);
+        file.Ships.Add(ship);
+        file.Ships.Sort((a, b) => string.Compare(a.Ship, b.Ship, StringComparison.OrdinalIgnoreCase));
+        Json.Write(path, file);
+        Reload();
+    }
+
     /// <summary>A box-shaped grid of roughly the right size, used when a ship's layout is unknown.</summary>
     public static ShipGrids Generic(string name, int scu, int maxBox)
     {

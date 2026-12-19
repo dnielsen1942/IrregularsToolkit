@@ -55,11 +55,23 @@ public sealed class OcrScheduler : IDisposable
     }
 
     /// <summary>Read every enabled region with this purpose right now.</summary>
-    public async Task TriggerAsync(string purpose)
+    /// <summary>
+    /// Read every enabled region of a feature. With offerSetup (a button press in the app, never a
+    /// hotkey pressed in game), a feature with no screen area yet asks for one instead.
+    /// </summary>
+    public async Task TriggerAsync(string purpose, bool offerSetup = false)
     {
-        foreach (var r in _settings.Current.OcrRegions.Where(r => r.Enabled && r.Purpose == purpose).ToList())
+        if (offerSetup && !OcrFeatures.IsSetUp(purpose, _settings.Current.OcrRegions) && SetupNeeded is { } setup)
+        {
+            await setup(purpose);
+            return;
+        }
+        foreach (var r in _settings.Current.OcrRegions.Where(r => r.Enabled && r.Purpose == purpose && r.Width > 0).ToList())
             await RunAsync(r);
     }
+
+    /// <summary>Set by <see cref="OcrSetup"/>: runs the guided "drag a box" setup for a feature.</summary>
+    public Func<string, Task>? SetupNeeded { get; set; }
 
     public async Task<string> RunAsync(OcrRegion region)
     {

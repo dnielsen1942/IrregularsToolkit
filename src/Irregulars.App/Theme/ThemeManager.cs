@@ -108,7 +108,11 @@ public sealed class ThemeManager
         res["Font.Size.Large"] = Math.Round(size * 1.35, 1);
         res["Font.Size.Huge"] = Math.Round(size * 2.2, 1);
         res["Radius"] = new CornerRadius(Math.Clamp(t.CornerRadius, 0, 10));
+        Applied?.Invoke();
     }
+
+    /// <summary>Raised after colours or fonts change, so drawn controls can repaint.</summary>
+    public static event Action? Applied;
 
     private static SolidColorBrush Frozen(Color c)
     {

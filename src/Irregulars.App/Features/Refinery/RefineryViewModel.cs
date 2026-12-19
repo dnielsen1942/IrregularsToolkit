@@ -120,7 +120,7 @@ public sealed partial class RefineryViewModel : FeatureViewModel
     public string SaveText => EditingId is null ? "Start tracking" : "Save changes";
     partial void OnEditingIdChanged(string? value) { OnPropertyChanged(nameof(FormTitle)); OnPropertyChanged(nameof(SaveText)); }
 
-    [RelayCommand] private Task Capture() => _ocr.TriggerAsync(JobsPurpose);
+    [RelayCommand] private Task Capture() => _ocr.TriggerAsync(JobsPurpose, offerSetup: true);
 
     private void FillFromCapture(string text)
     {

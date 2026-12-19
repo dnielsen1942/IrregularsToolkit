@@ -40,31 +40,75 @@
                 <!-- Route -->
                 <Border Style="{StaticResource PanelAccent}" VerticalAlignment="Top">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="Route"/>
-                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Undo last stop" Command="{Binding UndoStopCommand}"
+                                    Visibility="{Binding CanUndo, Converter={StaticResource BoolVis}}"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Route" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <c:BarGauge Label="Progress" Value="{Binding RouteProgress}" ValueText="{Binding ProgressText}" Tone="accent" Height="32" Margin="0,0,0,8"
+                                    Visibility="{Binding ProgressText, Converter={StaticResource NotNullVis}}"/>
+
+                        <!-- Stops already done this session -->
+                        <ItemsControl ItemsSource="{Binding DoneStops}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:DoneStopRow}">
+                                    <DockPanel Margin="0,2" Opacity="0.6">
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Time}"/>
+                                        <TextBlock Text="✓" Foreground="{DynamicResource Brush.Good}" FontWeight="Bold" Width="34" TextAlignment="Center"/>
+                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Location, Mode=OneWay}" TextDecorations="Strikethrough"/>
+                                            <Run Text="{Binding Actions, Mode=OneWay}" Foreground="{DynamicResource Brush.TextDim}"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
                         <ItemsControl ItemsSource="{Binding Stops}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:StopRow}">
-                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                                    <Border x:Name="Card" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,8">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="34"/>
                                                 <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <Border Width="24" Height="24" Background="{Binding Color}" VerticalAlignment="Top" CornerRadius="{DynamicResource Radius}">
                                                 <TextBlock Text="{Binding Number}" Foreground="Black" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" Text="{Binding Aboard}"/>
+                                                <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Location}" FontWeight="SemiBold"/>
-                                                </DockPanel>
+                                                    <Border Style="{StaticResource Chip}" Margin="8,0,0,0" Visibility="{Binding IsNext, Converter={StaticResource BoolVis}}">
+                                                        <TextBlock Text="NEXT" Foreground="{DynamicResource Brush.Accent}" FontSize="{DynamicResource Font.Size.Small}"/>
+                                                    </Border>
+                                                    <Border Style="{StaticResource Chip}" Margin="6,0,0,0" Visibility="{Binding IsHere, Converter={StaticResource BoolVis}}">
+                                                        <TextBlock Text="YOU'RE HERE" Foreground="{DynamicResource Brush.Good}" FontSize="{DynamicResource Font.Size.Small}"/>
+                                                    </Border>
+                                                </StackPanel>
                                                 <TextBlock Text="{Binding Actions}" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
-                                                <TextBlock Text="NEXT" Foreground="{DynamicResource Brush.Accent}" FontSize="{DynamicResource Font.Size.Small}"
-                                                           Visibility="{Binding IsNext, Converter={StaticResource BoolVis}}"/>
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding Aboard}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                <Button Style="{StaticResource AccentButton}" Content="Done ✓"
+                                                        Visibility="{Binding IsNext, Converter={StaticResource BoolVis}}"
+                                                        Command="{Binding DataContext.CompleteStopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" ToolTip="Mark this stop's pick-ups as aboard and its deliveries as delivered"/>
+                                                <Button Style="{StaticResource GhostButton}" Content="Done ✓"
+                                                        Visibility="{Binding IsNext, Converter={StaticResource NotBoolVis}}"
+                                                        Command="{Binding DataContext.CompleteStopCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" ToolTip="Mark this stop done (and skip ahead)"/>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsNext}" Value="True">
+                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.AccentFaint}"/>
+                                            <Setter TargetName="Card" Property="Padding" Value="6,8"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -75,8 +119,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
-                                   Text="The route re-plans by itself as the game log reports deliveries and location changes. Travel effort is a rough measure (same station &lt; same moon &lt; same planet &lt; across the system), not exact distance."/>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Text="Press Done at each stop, or let the game log tick deliveries off. The route re-plans after every change. Travel effort is a rough measure (same station &lt; same moon &lt; same planet &lt; across the system), not exact distance."/>
                     </StackPanel>
                 </Border>
 
@@ -89,7 +133,108 @@
                                       ToolTip="All cargo packed together, or only what's aboard at a point on the route"/>
                             <TextBlock Style="{StaticResource Label}" Text="Loading plan" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Legend}" Margin="0,0,0,8">
+
+                        <!-- Box manifest: correct for every ship -->
+                        <TextBlock Style="{StaticResource Note}" Text="Load from the top of this list down: last stop's boxes go in deepest, the next stop's by the door." Margin="0,0,0,4"
+                                   Visibility="{Binding Manifest.Count, Converter={StaticResource NotNullVis}}"/>
+                        <ItemsControl ItemsSource="{Binding Manifest}" Margin="0,0,0,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:ManifestRow}">
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="24" Height="24" Background="{Binding Color}" VerticalAlignment="Top" CornerRadius="{DynamicResource Radius}" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding Stop}" Foreground="Black" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Value}" Text="{Binding Scu, StringFormat={}{0} SCU}"/>
+                                                    <TextBlock Text="{Binding Destination}" FontWeight="SemiBold"/>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding BoxWidths}" Margin="0,4,0,2">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Width="{Binding}" Height="{Binding}" Margin="0,0,3,3" VerticalAlignment="Bottom"
+                                                                    Background="{Binding DataContext.Color, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}"
+                                                                    BorderBrush="{DynamicResource Brush.Bg}" BorderThickness="1"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Style="{StaticResource Value}" Foreground="{DynamicResource Brush.TextDim}" Text="{Binding Boxes}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Hold diagram: only trusted when the grid was measured -->
+                        <DockPanel Margin="0,4,0,4">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Edit this ship's grid" Command="{Binding EditGridCommand}"/>
+                            <CheckBox DockPanel.Dock="Right" Content="Show diagram" IsChecked="{Binding ShowGrid}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                      Visibility="{Binding GridVerified, Converter={StaticResource NotBoolVis}}"/>
+                            <TextBlock Text="{Binding GridSource}" Foreground="{Binding GridSourceTone, Converter={StaticResource ToneBrush}}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Small}"/>
+                        </DockPanel>
+
+                        <Border Visibility="{Binding EditingGrid, Converter={StaticResource BoolVis}}" BorderBrush="{DynamicResource Brush.Border}"
+                                BorderThickness="1" Padding="10" Margin="0,0,0,8" Background="{DynamicResource Brush.PanelAlt}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Cargo grids, counted in 1 SCU squares"/>
+                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Count squares on the grid in game: across the ship (width), from the door inward (length) and how many boxes high (height). Add one row per separate grid. Saved to your copy of cargo_grids.json."/>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="30"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="Name"/>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Label}" Text="Width"/>
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="Length"/>
+                                    <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="Height"/>
+                                    <TextBlock Grid.Column="4" Style="{StaticResource Label}" Text="Max box"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding GridEdits}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:GridEdit}">
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="62"/>
+                                                    <ColumnDefinition Width="62"/>
+                                                    <ColumnDefinition Width="62"/>
+                                                    <ColumnDefinition Width="70"/>
+                                                    <ColumnDefinition Width="30"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Grid name"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource MonoBox}" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Width"/>
+                                                <TextBox Grid.Column="2" Style="{StaticResource MonoBox}" Text="{Binding Length, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Length"/>
+                                                <TextBox Grid.Column="3" Style="{StaticResource MonoBox}" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Height"/>
+                                                <TextBox Grid.Column="4" Style="{StaticResource MonoBox}" Text="{Binding MaxBox, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Largest box"/>
+                                                <Button Grid.Column="5" Style="{StaticResource GhostButton}" Content="✕" ToolTip="Remove this grid"
+                                                        Command="{Binding DataContext.RemoveGridCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button Style="{StaticResource GhostButton}" Content="+ Add grid" Command="{Binding AddGridCommand}"/>
+                                    <CheckBox Content="I measured this in game" IsChecked="{Binding EditVerified}" Margin="12,0,12,0" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveGridCommand}"/>
+                                    <Button Content="Cancel" Command="{Binding CancelGridCommand}" Margin="6,0,0,0"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding GridEditNote}" Foreground="{DynamicResource Brush.Warn}" Margin="0,4,0,0"
+                                           Visibility="{Binding GridEditNote, Converter={StaticResource NotNullVis}}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Legend}" Margin="0,0,0,8" Visibility="{Binding LoadPlan, Converter={StaticResource NotNullVis}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:LegendRow}">
                                     <StackPanel Orientation="Horizontal" Margin="0,1">
@@ -100,7 +245,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <c:CargoGridView Result="{Binding LoadPlan}" HorizontalAlignment="Left"/>
-                        <TextBlock Style="{StaticResource Note}" Text="{Binding PackNote}" Margin="0,8,0,0"/>
+                        <TextBlock Style="{StaticResource Note}" Text="{Binding PackNote}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </Grid>

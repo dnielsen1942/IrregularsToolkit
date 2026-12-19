@@ -17,6 +17,9 @@ namespace Irregulars.App.Features.Mining;
 public sealed record MatchRow(string Label, string Kind, string Method, string Detail, string Tone);
 public sealed record OreRow(string Name, double Percent, string Tier, string Price, string Note, string Tone);
 
+/// <summary>One slice of the composition bar.</summary>
+public sealed record CompositionSegment(string Name, double Percent, string Tone);
+
 public sealed partial class MiningViewModel : FeatureViewModel
 {
     public const string ScanPurpose = "mining.scan";
@@ -80,6 +83,9 @@ public sealed partial class MiningViewModel : FeatureViewModel
 
     public ObservableCollection<MatchRow> Matches { get; } = new();
     public ObservableCollection<OreRow> Ores { get; } = new();
+    public ObservableCollection<CompositionSegment> Composition { get; } = new();
+    [ObservableProperty] private double? _resistanceValue;
+    [ObservableProperty] private double? _instabilityValue;
     public ObservableCollection<string> Refineries { get; } = new();
 
     [RelayCommand]
@@ -90,8 +96,8 @@ public sealed partial class MiningViewModel : FeatureViewModel
         ShowSignal(n);
     }
 
-    [RelayCommand] private Task ReadScan() => _ocr.TriggerAsync(ScanPurpose);
-    [RelayCommand] private Task ReadSignal() => _ocr.TriggerAsync(SignalPurpose);
+    [RelayCommand] private Task ReadScan() => _ocr.TriggerAsync(ScanPurpose, offerSetup: true);
+    [RelayCommand] private Task ReadSignal() => _ocr.TriggerAsync(SignalPurpose, offerSetup: true);
 
     [RelayCommand]
     private void ToggleVolatile()
@@ -166,6 +172,8 @@ public sealed partial class MiningViewModel : FeatureViewModel
         if (scan.Instability is { } si) CalcInstability = si.ToString("0.##", CultureInfo.InvariantCulture);
         Mass = scan.Mass is { } m ? $"{m:N0}" : null;
         Resistance = scan.Resistance is { } r ? $"{r:0}%" : null;
+        ResistanceValue = scan.Resistance;
+        InstabilityValue = scan.Instability;
         ResistanceTone = scan.Resistance switch { >= 60 => "bad", >= 35 => "warn", not null => "good", _ => "" };
         Instability = scan.Instability is { } i ? $"{i:0.##}" : null;
         InstabilityTone = scan.Instability switch { >= 70 => "bad", >= 40 => "warn", not null => "good", _ => "" };
@@ -174,6 +182,14 @@ public sealed partial class MiningViewModel : FeatureViewModel
         var highlight = _data.Current.HighlightPercent;
         var best = 0.0;
         var hasVolatile = false;
+        Composition.Clear();
+        var slot = 0;
+        foreach (var share in scan.Composition.OrderByDescending(c => c.Percent))
+        {
+            var inert = share.Name.Contains("inert", StringComparison.OrdinalIgnoreCase) || _data.Ore(share.Name)?.Tier == "-";
+            Composition.Add(new CompositionSegment(share.Name, share.Percent,
+                inert ? "dim" : Irregulars.App.Controls.StackedBar.Palette[slot++ % Irregulars.App.Controls.StackedBar.Palette.Length]));
+        }
         foreach (var share in scan.Composition.OrderByDescending(c => c.Percent))
         {
             var info = _data.Ore(share.Name);
@@ -224,6 +240,10 @@ public sealed partial class MiningViewModel : FeatureViewModel
     [ObservableProperty] private string _availablePower = "";
     [ObservableProperty] private string _utilization = "";
     [ObservableProperty] private double _utilizationBar;
+    /// <summary>Load for the gauge: empty until there's a rock to work out.</summary>
+    public double? UtilizationGauge => string.IsNullOrEmpty(Utilization) ? null : UtilizationBar;
+    partial void OnUtilizationChanged(string value) => OnPropertyChanged(nameof(UtilizationGauge));
+    partial void OnUtilizationBarChanged(double value) => OnPropertyChanged(nameof(UtilizationGauge));
     [ObservableProperty] private string _utilizationTone = "";
     [ObservableProperty] private string _effectiveResistance = "";
     [ObservableProperty] private string _maxMass = "";

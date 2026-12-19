@@ -155,6 +155,20 @@ public sealed class Database
         return cmd.ExecuteNonQuery() > 0;
     }
 
+    /// <summary>Saves edits to an existing entry (description, category, amount, type). Time and source stay as recorded.</summary>
+    public void UpdateLedger(LedgerEntry e)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "UPDATE ledger SET kind = $kind, amount = $amt, category = $cat, description = $desc WHERE id = $id";
+        cmd.Parameters.AddWithValue("$kind", e.Kind.ToString());
+        cmd.Parameters.AddWithValue("$amt", (double)e.Amount);
+        cmd.Parameters.AddWithValue("$cat", e.Category);
+        cmd.Parameters.AddWithValue("$desc", e.Description);
+        cmd.Parameters.AddWithValue("$id", e.Id);
+        cmd.ExecuteNonQuery();
+    }
+
     public void DeleteLedger(long id)
     {
         using var c = Open();

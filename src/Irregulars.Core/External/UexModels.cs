@@ -97,6 +97,9 @@ public sealed class UexVehicle
 
     [JsonIgnore] public string Label => NameFull ?? Name ?? $"Vehicle {Id}";
 
+    /// <summary>Editable combo boxes show ToString(), not DisplayMemberPath, so return the readable name.</summary>
+    public override string ToString() => Label;
+
     /// <summary>Largest container the ship takes, from container_sizes ("1,2,4,8").</summary>
     [JsonIgnore]
     public int MaxContainer =>

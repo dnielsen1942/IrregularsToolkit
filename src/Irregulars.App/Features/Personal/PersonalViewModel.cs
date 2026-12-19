@@ -6,6 +6,7 @@ using Irregulars.App.Services;
 using Irregulars.Core.Missions;
 using Irregulars.Core.Settings;
 using Irregulars.Core.State;
+using Irregulars.Core.Telemetry.Live;
 
 namespace Irregulars.App.Features.Personal;
 
@@ -31,7 +32,8 @@ public sealed partial class PersonalViewModel : FeatureViewModel
         [PlayerContext.Passenger] = new[] { "quantum", "speed", "crew" }
     };
 
-    public PersonalViewModel(GameState state, ActiveShip ship, ContractTracker contracts, RsiProfileService rsi, SettingsStore settings)
+    public PersonalViewModel(GameState state, ActiveShip ship, ContractTracker contracts, RsiProfileService rsi, SettingsStore settings,
+        GameTelemetryClient live)
     {
         _state = state;
         _ship = ship;
@@ -51,10 +53,51 @@ public sealed partial class PersonalViewModel : FeatureViewModel
             contracts.Changed -= refresh;
         });
 
+        Action<LiveSnapshot> onLive = snap =>
+        {
+            if (DateTimeOffset.Now - _lastVitals < TimeSpan.FromMilliseconds(500)) return;
+            _lastVitals = DateTimeOffset.Now;
+            OnUi(() => ApplyVitals(snap));
+        };
+        live.Updated += onLive;
+        OnCleanup(() => live.Updated -= onLive);
+        ApplyVitals(live.Current);
+
         var clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), Ui);
         clock.Start();
         OnCleanup(clock.Stop);
         Refresh();
+    }
+
+    private DateTimeOffset _lastVitals;
+
+    // ---- Vitals from live telemetry (5.0) ----
+    [ObservableProperty] private bool _hasVitals;
+    [ObservableProperty] private double? _health;
+    [ObservableProperty] private double? _oxygen;
+    [ObservableProperty] private double? _hunger;
+    [ObservableProperty] private double? _thirst;
+    [ObservableProperty] private string? _bodyTemp;
+    [ObservableProperty] private string? _heartRate;
+    [ObservableProperty] private string? _environment;
+    [ObservableProperty] private string _environmentTone = "";
+
+    private void ApplyVitals(LiveSnapshot snap)
+    {
+        var p = snap.IsLive ? snap.Player : null;
+        HasVitals = p is not null;
+        Health = p?.HealthPct;
+        Oxygen = p?.OxygenPct;
+        Hunger = p?.HungerPct;
+        Thirst = p?.ThirstPct;
+        BodyTemp = p?.BodyTempC is { } t ? $"{t:0.0} °C" : null;
+        HeartRate = p?.HeartRate is { } hr ? $"{hr:0} bpm" : null;
+        (Environment, EnvironmentTone) = p?.BreathableAir switch
+        {
+            true => ("Breathable air" + (p.ExternalTempC is { } et ? $" · {et:0} °C" : ""), "good"),
+            false => ("No breathable air" + (p.ExternalTempC is { } et2 ? $" · {et2:0} °C" : ""), "warn"),
+            _ => (null, "")
+        };
     }
 
     [ObservableProperty] private string _handle = "—";

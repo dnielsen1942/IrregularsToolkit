@@ -10,6 +10,68 @@
         <TabItem Header="Find trades">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,8,0">
+                    <!-- Route being flown -->
+                    <Grid Visibility="{Binding HasRun, Converter={StaticResource BoolVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource PanelAccent}" Margin="0,0,10,10">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Style="{StaticResource GhostButton}" Content="Undo last" Command="{Binding UndoStepCommand}" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource GhostButton}" Content="End route" Command="{Binding EndRunCommand}"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" Text="Route in progress" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <c:BarGauge Label="Progress" Value="{Binding RunProgress}" ValueText="{Binding RunText}" Tone="accent" Height="32" Margin="0,4,0,6"/>
+                                <TextBlock Text="{Binding RunCurrent}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Visibility="{Binding RunCurrent, Converter={StaticResource NotNullVis}}"/>
+                                <ItemsControl ItemsSource="{Binding RunSteps}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:RunStepRow}">
+                                            <Border x:Name="Card" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="24" Height="24" Background="{Binding Color}" CornerRadius="{DynamicResource Radius}" Margin="0,0,10,0" VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding Number}" Foreground="Black" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                        <Button Style="{StaticResource AccentButton}" Content="Done ✓" Visibility="{Binding IsCurrent, Converter={StaticResource BoolVis}}"
+                                                                Command="{Binding DataContext.CompleteStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                        <TextBlock Style="{StaticResource Note}" Text="{Binding DoneNote}" Foreground="{DynamicResource Brush.Good}"/>
+                                                    </StackPanel>
+                                                    <StackPanel x:Name="Body">
+                                                        <TextBlock x:Name="Title" Text="{Binding Title}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Done}" Value="True">
+                                                    <Setter TargetName="Body" Property="Opacity" Value="0.55"/>
+                                                    <Setter TargetName="Title" Property="TextDecorations" Value="Strikethrough"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.AccentFaint}"/>
+                                                    <Setter TargetName="Card" Property="Padding" Value="6,6"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="Press Done after each buy or sell. If Game.log reports the trade, the step ticks itself. The route is saved, so it survives closing the app."/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Panel}" VerticalAlignment="Top" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Hold for this leg"/>
+                                <c:CargoGridView Result="{Binding RunLoadPlan}" HorizontalAlignment="Left" MaxWidth="320"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
                     <!-- Query -->
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -80,8 +142,13 @@
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource PanelAccent}" VerticalAlignment="Top">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Label}" Text="Flight plan"/>
-                                <TextBlock Text="{Binding PlanSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Start this route" Command="{Binding StartRunCommand}"
+                                            Visibility="{Binding PlanSummary, Converter={StaticResource NotNullVis}}"
+                                            ToolTip="Turn this plan into a checklist you tick off as you fly it (replaces any route in progress)"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="Flight plan" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding PlanSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,6"/>
                                 <ItemsControl ItemsSource="{Binding Plan}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type local:PlanStep}">
@@ -117,7 +184,7 @@
                 <Border Style="{StaticResource Panel}" Margin="0,0,8,10">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10"
-                                   Text="Open a commodity terminal in game, then press Capture (or the hotkey you set on a 'trading.terminal' region in Settings → Screen reading). Recognised prices appear below. Check them, then save them. Saved prices override UEX for three hours and feed the trade finder."/>
+                                   Text="Open a commodity terminal in game, then press Capture. The first time, it asks you to drag a box around the commodity list; after that it reads straight away (a keybind can be set in Settings › OCR keybinds). Recognised prices appear below. Check them, then save them. Saved prices override UEX for three hours and feed the trade finder."/>
                         <WrapPanel Margin="0,0,0,8">
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock Style="{StaticResource Label}" Text="Terminal"/>
